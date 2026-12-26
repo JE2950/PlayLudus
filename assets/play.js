@@ -335,7 +335,7 @@ function classHTML() {
     const verdict = L.none ? `<div class="verdict bad pop"><div><h3>No answer</h3><p>The answer was ${LB.ansHTML(right)}.</p></div></div>`
       : L.right ? `<div class="verdict good pop"><div><h3>Correct! +${L.gain}</h3><p>${c.mode === 'winlose' ? `You bet ${L.bet} and won it.` : `Streak ${S.streak}`}</p></div></div>`
       : `<div class="verdict bad pop"><div><h3>Not quite${L.gain < 0 ? ` · ${L.gain}` : ''}</h3><p>The answer was ${LB.ansHTML(right)}.${c.mode === 'winlose' && L.bet ? ` You bet ${L.bet}.` : ''}</p></div></div>`;
-    return `<div class="wrap play">${score}<div class="stage pop">${head}${LB.qHTML(c.q)}${verdict}<p class="hint" style="margin:0;text-align:center">Look at the board. The next question comes when your teacher is ready.</p></div></div>`;
+    return `<div class="wrap play">${score}<div class="stage pop">${head}${LB.qHTML(c.q)}${verdict}${L.why ? `<span class="why" style="margin:0 auto">${esc(L.why)}</span>` : ''}<p class="hint" style="margin:0;text-align:center">Look at the board. The next question comes when your teacher is ready.</p></div></div>`;
   }
   if (c.answered) return `<div class="wrap play">${score}<div class="stage center pop">${head}<h2 style="margin:0">Answer locked in</h2><p class="hint">${LB.ansHTML(c.q.answers[c.answered.shown])}${c.answered.bet ? ` · bet ${c.answered.bet}` : ''}</p><p class="hint">Look at the board.</p></div></div>`;
   const left = S.clsEndAt - Date.now();
@@ -404,8 +404,8 @@ function render() {
         break;
       }
       const verdict = r.right
-        ? `<div class="verdict good pop"><div><h3>Correct! +${r.gain}</h3><p>Streak ${r.streak} · ${fmtMult(multFor(r.streak))}</p></div>`
-        : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>The right answer is highlighted.${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p></div>`;
+        ? `<div class="verdict good pop"><div><h3>Correct! +${r.gain}</h3><p>Streak ${r.streak} · ${fmtMult(multFor(r.streak))}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
+        : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>The right answer is highlighted.${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
       h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${answersHTML(true)}
         ${verdict}<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div></div></div>`;
       break;
@@ -427,7 +427,7 @@ function render() {
           <div class="stat"><div class="k">Best streak</div><div class="v">${f.best || 0}</div></div>
         </div>
         ${f.mode === 'fishing' && f.biggest ? `<p class="hint" style="margin:0">${LB.catchUnit() ? "Your best treasure" : "Your biggest catch"}: <strong style="color:${LB.FISH_TIERS[f.biggest.tier].colour}">${LB.FISH_TIERS[f.biggest.tier].name} ${esc(f.biggest.name)}</strong>, ${LB.fmtCatch(f.biggest.kg, S.subject)}</p>` : ''}
-        ${(f.review || []).length ? `<div class="review"><h2 class="side-h" style="margin-top:8px">Questions to look at again</h2><ol>${f.review.map(r => `<li><div class="rq">${esc(r.q)}</div><div class="ra"><span class="yours">You said: ${esc(r.yours)}</span><span class="right">Answer: ${esc(r.answer)}</span></div></li>`).join('')}</ol></div>`
+        ${(f.review || []).length ? `<div class="review"><h2 class="side-h" style="margin-top:8px">Questions to look at again</h2><ol>${f.review.map(r => `<li><div class="rq">${esc(r.q)}</div><div class="ra"><span class="yours">You said: ${esc(r.yours)}</span><span class="right">Answer: ${esc(r.answer)}</span></div>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</li>`).join('')}</ol></div>`
           : (f.answered ? '<p class="hint" style="margin:0">You didn’t get any questions wrong. Brilliant!</p>' : '')}
         <button class="btn" data-act="leave">Join another game</button></div></div>`;
       break;

@@ -32,6 +32,8 @@ let folders = [];
 let sets = [];
 let assignments = [];       // this teacher's assignments and revision folders
 let hasAssign = true;       // false until supabase/assignments.sql has been run
+let classes = [];           // this teacher's classes
+let hasClasses = false;     // true once supabase/classes.sql has been run
 let view = { name: 'library', folder: 'mine' };
 let ui = {};
 let game = null;
@@ -166,6 +168,8 @@ async function loadLibrary() {
   hasTags = s.data.length ? 'tags' in s.data[0] : hasTags;
   const asg = await sb.from('assignments').select('*').order('created_at', { ascending: false });
   hasAssign = !asg.error; assignments = asg.error ? [] : asg.data;
+  const cl = await sb.from('classes').select('*').order('name');
+  hasClasses = !cl.error; classes = cl.error ? [] : cl.data;
   sets = s.data.map(x => ({ ...x, questions: Array.isArray(x.questions) ? x.questions : [], tags: Array.isArray(x.tags) ? x.tags : [] }));
   render();
 }
@@ -176,7 +180,7 @@ function header() {
     ${window.APP.logo()}
     <span class="chip">Teacher</span>
     <span class="saved" id="saved">Saved</span>
-    <span class="who">${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}</span>
+    <span class="who">${hasClasses ? `<button class="btn small ${['classes', 'class'].includes(view.name) ? '' : 'ghost'}" data-act="classes">Classes</button>` : ''} ${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}</span>
   </header>`;
 }
 function render() {
@@ -188,6 +192,8 @@ function render() {
   else if (view.name === 'admin') app.innerHTML = `<div class="wrap">${header()}${renderAdmin()}</div>`;
   else if (view.name === 'assignments') app.innerHTML = `<div class="wrap">${header()}${renderAssignments()}</div>`;
   else if (view.name === 'assignment') app.innerHTML = `<div class="wrap">${header()}${renderAssignment()}</div>`;
+  else if (view.name === 'classes') app.innerHTML = `<div class="wrap">${header()}${renderClasses()}</div>`;
+  else if (view.name === 'class') app.innerHTML = `<div class="wrap">${header()}${renderClass()}</div>`;
   else if (view.name === 'assign-new') app.innerHTML = `<div class="wrap">${header()}${renderAssignNew()}</div>`;
   else if (view.name === 'play') app.innerHTML = `<div class="wrap play">${renderPlay()}</div>`;
   else if (view.name === 'worksheet') app.innerHTML = `<div class="wrap">${header()}${renderWorksheet()}</div>`;
@@ -201,32 +207,45 @@ function render() {
 /* ---------- guided tours, one per page (the ? button) ---------- */
 const TOURS = {
   library: () => [
-    { sel: '.rail', title: 'Your library', text: 'My sets holds everything you have made. Unfiled is anything not yet in a folder. Other teachers’ sets lets you play or copy what colleagues have made. Your own folders sit underneath; + New folder adds one.' },
+    { sel: '.rail', title: 'Your library', ev: 'techniques', text: 'My sets holds everything you have made. Unfiled is anything not yet in a folder. Other teachers’ sets lets you play or copy what colleagues have made. Your own folders sit underneath; + New folder adds one.' },
     { sel: '#search', title: 'Find a set', text: 'Type part of a name or a tag. A subject works too: type Latin, French, Geography or History. In Other teachers’ sets you can also search by teacher.' },
     { sel: '[data-act="new-set"]', title: 'Make a set', text: 'Opens an empty set in the editor. Type questions in, or paste them from Excel or Quizlet. It saves as you go.' },
-    { sel: '.card', title: 'Each set', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own, choosing from games such as Tower defence, Maze chase and Hangman while the code is open. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
-    { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Games', text: 'Le Petit Bistro and Officina Scribarum: the French restaurant game and the Latin scribes’ workshop, each with solo play, tutorials and class games.' },
-    { sel: '[data-act="assignments"]', title: 'Assignments', text: 'Every code you have handed out, with each pupil’s plays, scores and the questions they keep getting wrong. Open a folder and use Share for revision to give pupils a choice of sets.' },
+    { sel: '.card', title: 'Each set', ev: 'retrieval', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own, choosing from games such as Tower defence, Maze chase and Hangman while the code is open. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
+    { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Games', ev: 'games', text: 'Le Petit Bistro and Officina Scribarum: the French restaurant game and the Latin scribes’ workshop, each with solo play, tutorials and class games.' },
+    { sel: '[data-act="assignments"]', title: 'Assignments', ev: 'repeat', text: 'Every code you have handed out, with each pupil’s plays, scores and the questions they keep getting wrong. Open a folder and use Share for revision to give pupils a choice of sets.' },
     { sel: '[data-act="help"]', title: 'Help on every page', text: 'Each page has its own short tour. Press this button, or the ? key, whenever you want it again. Arrow keys move through it and Esc closes it.' }
   ],
   edit: () => [
     { sel: '#set-title', title: 'Name the set', text: 'Pupils see this name on the board and in revision folders.' },
     { sel: '#set-subject', title: 'Subject', text: 'Latin, French, Geography or History gives the game that subject’s look, music, runners and fishing treasures. Leave it on the first option and Ludus works the subject out from the questions. None keeps the house look.' },
-    { sel: '.q', title: 'A question', text: 'Type the question, then two to four answers. The round button marks the right one. If two answers are the same, a warning appears, because pupils would only see one of them.' },
-    { sel: '.q-pic, .pic-btn', title: 'Pictures', text: 'Add a picture to the question, or press the picture button beside an answer to make that answer a picture. Pasting a picture’s web address into an answer box does the same. Use it for flags, maps and diagrams.' },
+    { sel: '.q', title: 'A question', ev: 'correct', text: 'Type the question, then two to four answers. The round button marks the right one. If two answers are the same, a warning appears, because pupils would only see one of them.' },
+    { sel: '.q-why summary', title: 'Explain the answer', ev: 'feedback', text: 'Open this under any question. Write why the right answer is right, and for each wrong answer what a pupil who picks it has got muddled. Pupils see it straight after answering, in live games and homework, and get a little longer to read it after a wrong answer.' },
+    { sel: '.mis-in', title: 'Mistake types', ev: 'formative', text: 'Give a wrong answer a short label such as gender, case or tense. Labels you have used before are offered as you type. A class’s page then adds up how often each kind of mistake was made.' },
+    { sel: '.q-pic, .pic-btn', title: 'Pictures', ev: 'pictures', text: 'Add a picture to the question, or press the picture button beside an answer to make that answer a picture. Pasting a picture’s web address into an answer box does the same. Use it for flags, maps and diagrams.' },
     { sel: '[data-act="toggle-import"]', title: 'Import questions', text: 'Paste rows from Excel, paste a Quizlet export, or upload a spreadsheet. With Quizlet you choose which way round the questions go, and cards that share a word are combined so no wrong answer is ever another right one.' },
-    { sel: '[data-act="ask-swap"]', title: 'Swap questions and answers', text: 'Turns the whole set round: each right answer becomes the question and the question becomes its answer. Run it again to swap back.' },
-    { sel: '[data-act="worksheet"]', title: 'Worksheets', text: 'Prints this set as a match up, crossword, gap fill, word search, anagrams or multiple choice sheet, with the answers on a separate page.' },
+    { sel: '[data-act="ask-swap"]', title: 'Swap questions and answers', ev: 'generation', text: 'Turns the whole set round: each right answer becomes the question and the question becomes its answer. Run it again to swap back.' },
+    { sel: '[data-act="worksheet"]', title: 'Worksheets', ev: 'retrieval', text: 'Prints this set as a match up, crossword, gap fill, word search, anagrams or multiple choice sheet, with the answers on a separate page.' },
     { sel: '.q-prev', title: 'What pupils see', text: 'A preview of the question as it will look on a pupil’s screen, with the right answer marked.' },
-    { sel: '[data-act="tools"][data-tool="class"]', title: 'No devices?', text: 'Class quiz runs the set as a gameshow on the projector: the boys write answers on whiteboards and you click the class’s answer. Wheel and boxes pick questions at random for the class.' },
+    { sel: '[data-act="tools"][data-tool="class"]', title: 'No devices?', ev: 'formative', text: 'Class quiz runs the set as a gameshow on the projector: the boys write answers on whiteboards and you click the class’s answer. Wheel and boxes pick questions at random for the class.' },
     { sel: '[data-act="host-link"], [data-act="play"]', title: 'Use it', text: 'Host live game runs it with the class. Play solo lets you try it first.' }
   ],
   worksheet: () => [
-    { sel: '.ws-kinds', title: 'Kind of sheet', text: 'Pick one. The preview changes straight away. Crosswords and word searches need answers made of letters, so questions with picture or number answers are left out of those.' },
+    { sel: '.ws-kinds', title: 'Kind of sheet', ev: 'generation', text: 'Pick one. The preview changes straight away. Crosswords and word searches need answers made of letters, so questions with picture or number answers are left out of those.' },
     { sel: '#ws-count', title: 'How many', text: 'Choose how many questions go on the sheet. If you choose fewer than the set has, they are picked at random.' },
-    { sel: '#ws-dir', title: 'Which way round', text: 'Each option shows a pair from this set, so you can see which word is the clue and which the pupils write. Sheets start English into Latin for a usual vocab set. Only single words are written, and an entry such as “rēx, rēgis” uses its first word.' },
+    { sel: '#ws-dir', title: 'Which way round', ev: 'generation', text: 'Each option shows a pair from this set, so you can see which word is the clue and which the pupils write. Sheets start English into Latin for a usual vocab set. Only single words are written, and an entry such as “rēx, rēgis” uses its first word.' },
     { sel: '[data-act="ws-seed"]', title: 'New layout', text: 'Shuffles the order, the grid and the questions picked. What you see in the preview is what prints.' },
     { sel: '[data-act="ws-print"]', title: 'Print', text: 'Prints the sheet, with the answers on the next page if that box is ticked. Choose Save as PDF in the print box to keep a copy.' }
+  ],
+  classes: () => [
+    { sel: '#new-class', title: 'Add a class', ev: 'spacing', text: 'Make one class for each group you teach. Choose it when you host a live game or set homework, and the class’s answers feed its review schedule. Only class totals are saved, never a pupil’s name.' },
+    { sel: '.class-card', title: 'Your classes', text: 'Click a class to see what is due for review and where its wrong answers went. Archived classes drop out of the class lists in games and homework.' }
+  ],
+  class: () => [
+    { sel: '.class-due', title: 'Due for review', ev: 'spacing', text: 'Questions come back after growing gaps: the next day, then 3, 7, 14 and 30 days. The row of days shows what falls due this week.' },
+    { sel: '[data-act="class-review-live"]', title: 'Review it', ev: 'interleave', text: 'Review in class fills the class’s review set with everything due, mixed across sets, shakiest first, and opens it ready to host. Review as homework makes a dated set and a code instead. Both feed the schedule again.' },
+    { sel: '.class-boxes', title: 'Where the questions are', ev: 'mastery', text: 'Each question sits in one of five boxes. 80% or more of the class right when it is due moves it up a box; 50 to 79% moves it down one; under 50% sends it back to the start. Reviewing early never moves a question up.' },
+    { sel: '.class-mis', title: 'Common mistakes', ev: 'formative', text: 'How often each mistake type was made, from the labels you gave wrong answers in the editor. A big one is worth reteaching.' },
+    { sel: '.wrong-list', title: 'Where the wrong answers went', ev: 'formative', text: 'The questions the class finds hardest, with how its answers split across the options. A popular wrong answer usually points to one misunderstanding.' }
   ],
   assignments: () => [
     { sel: '.tbl, .empty', title: 'Your codes', text: 'Each row is a code pupils use to play on their own. Click a title to see the results. To make a new one, click Assign on a set, or open a folder and click Share for revision.' }
@@ -234,7 +253,8 @@ const TOURS = {
   assignment: () => [
     { sel: '.join-banner', title: 'How pupils get in', text: 'Pupils go to the address, type the code, then their first name and the first letter of their surname. Scanning the QR code fills the code in for them.' },
     { sel: '[data-act="print-card"]', title: 'Print it', text: 'Print poster gives one large sheet for the wall. Print slips gives eight small ones to a page to cut up and hand out. Both take on the set’s subject design.' },
-    { sel: '.tbl', title: 'Results', text: 'One row per pupil: plays, best score, accuracy and how many questions they still get wrong. Click a name to see those questions.' },
+    { sel: '[data-act="asg-revise"]', title: 'Revision from mistakes', ev: 'repeat', text: 'Makes a new set of every question the pupils got wrong, most-missed first, with its own homework code due in a week. If this code belongs to a class, the new one does too.' },
+    { sel: '.tbl', title: 'Results', ev: 'formative', text: 'One row per pupil: plays, best score, accuracy and how many questions they still get wrong. Click a name to see those questions.' },
     { sel: '[data-act="toggle-open"]', title: 'Close or reopen', text: 'Closing stops new plays on this code and keeps the results. Delete removes the code and every saved play.' }
   ]
 };
@@ -404,6 +424,7 @@ function renderAssignNew() {
       <div class="field"><label for="as-mode">Mode</label><select id="as-mode"><option value="classic">${esc(window.APP.modes.classic)}</option><option value="fishing">${esc(window.APP.modes.fishing)}</option></select></div>
       <div class="field"><label for="as-min">Each round</label><select id="as-min">${[3, 5, 10, 15, 0].map(m => `<option value="${m}" ${m === 5 ? 'selected' : ''}>${m ? m + ' minutes' : 'Until they finish'}</option>`).join('')}</select></div>
       <div class="field"><label for="as-due">Due (optional)</label><input class="in" id="as-due" type="date"></div>
+      ${hasClasses && liveClasses().length ? `<div class="field"><label for="as-class">Class</label><select id="as-class"><option value="">None</option>${liveClasses().map(c => `<option value="${c.id}" ${c.id === lastClass() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
     </div>
     <p class="err" id="as-err"></p>
     <div class="ed-row"><button class="btn primary" id="as-btn">Create code</button></div>
@@ -415,6 +436,8 @@ async function createAssignment() {
   const due = document.getElementById('as-due').value;
   const row = { title: document.getElementById('as-title').value.trim(), mode: document.getElementById('as-mode').value, minutes: +document.getElementById('as-min').value,
     due_at: due ? new Date(due + 'T18:00:00').toISOString() : null, set_id: view.setId || null, folder_id: view.folderId || null };
+  const ac = document.getElementById('as-class');
+  if (ac && ac.value) { row.class_id = ac.value; try { localStorage.setItem(cfg.storagePrefix + '.lastClass', ac.value); } catch (e) {} }
   for (let i = 0; i < 5; i++) {
     const { data, error } = await sb.from('assignments').insert({ ...row, code: newCode() }).select('*').single();
     if (!error) { assignments.unshift(data); view = { name: 'assignment', id: data.id }; ui = {}; render(); loadResults(); return; }
@@ -480,13 +503,13 @@ function renderAssignment() {
 function missedQs(a) {
   const tally = new Map();
   pupilSummaries(a).forEach(p => [...p.per.values()].forEach(r => { if (r.wrong > 0) { const k = r.set_id + '|' + r.qid; tally.set(k, (tally.get(k) || 0) + r.wrong); } }));
-  return [...tally.entries()].sort((x, y) => y[1] - x[1]).map(([k]) => { const [sid, qid] = k.split('|'); return qFor(sid, qid); }).filter(Boolean);
+  return [...tally.entries()].sort((x, y) => y[1] - x[1]).map(([k]) => { const [sid, qid] = k.split('|'), q = qFor(sid, qid); return q && { ...q, setId: sid }; }).filter(Boolean);
 }
 async function reviseFrom(a) {
   const qs = missedQs(a); if (!qs.length) return;
   const first = asgSets(a)[0];
   try {
-    const { set, asg } = await LB.makeRevision(sb, { title: 'Revision: ' + (a.title || asgTarget(a).title || 'mistakes'), subject: first ? first.subject : null, questions: qs });
+    const { set, asg } = await LB.makeRevision(sb, { title: 'Revision: ' + (a.title || asgTarget(a).title || 'mistakes'), subject: first ? first.subject : null, questions: qs, classId: a.class_id || undefined });
     set.tags = Array.isArray(set.tags) ? set.tags : []; sets.unshift(set); assignments.unshift(asg);
     view = { name: 'assignment', id: asg.id }; ui = {}; render(); loadResults();
     toast(`Revision homework made: ${qs.length} question${qs.length === 1 ? '' : 's'}, code ${asg.code}, due in a week. The new set is in your library.`);
@@ -839,6 +862,7 @@ function renderEditor() {
     <span class="hint">Maths: wrap it in dollar signs, e.g. <code>$\\frac{3}{4}$</code>, <code>$x^2$</code>, <code>$\\sqrt{50}$</code></span>
   </div>
   ${ui.importOpen ? renderImport() : ''}
+  <datalist id="mis-list">${misTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   <div class="qs" id="qs">${s.questions.map((q, i) => renderQ(q, i, s.questions.length)).join('')}
     <button class="add-q" data-act="add-q">+ Add question</button>
   </div>`;
@@ -864,9 +888,29 @@ function renderQ(q, i, total) {
       <div class="q-pic">${q.image ? `<img class="q-thumb big" src="${esc(LB.safeSrc(q.image))}" alt="Question picture"><button class="btn ghost small" data-act="q-pic-clear">Remove picture</button>` : `<button class="btn ghost small" data-act="q-pic">🖼 Add a picture</button>`}</div>
       ${rows}
       ${q.answers.length < 4 ? `<button class="btn ghost small" data-act="add-ans" style="align-self:flex-start">+ Add answer</button>` : ''}
+      ${whyHTML(q)}
     </div>
     <div class="q-prev">${previewHTML(q)}</div>
   </article>`;
+}
+// Explanations: why the right answer is right, and for each wrong answer what went wrong and a mistake type
+const hasWhy = q => !!(String(q.why || '').trim() || (q.whys || []).some(x => String(x || '').trim()) || (q.mis || []).some(x => String(x || '').trim()));
+function whyHTML(q) {
+  const open = hasWhy(q) || (ui.whyOpen && ui.whyOpen.has(q.id));
+  const right = q.answers[q.correct];
+  const wrong = q.answers.map((a, j) => j === q.correct ? '' : `<div class="why-row"><span class="tag t${j}">${j + 1}</span>
+      <div class="why-ins"><label class="sr" for="w-${q.id}-${j}">If a pupil picks answer ${j + 1}</label><input id="w-${q.id}-${j}" type="text" data-field="whys" data-i="${j}" value="${esc((q.whys || [])[j] || '')}" placeholder="If they pick “${esc(LB.isImg(a) ? 'this picture' : String(a).slice(0, 40) || '…')}”: what went wrong?" maxlength="300">
+      <label class="sr" for="m-${q.id}-${j}">Mistake type for answer ${j + 1}</label><input id="m-${q.id}-${j}" class="mis-in" type="text" list="mis-list" data-field="mis" data-i="${j}" value="${esc((q.mis || [])[j] || '')}" placeholder="Mistake type, e.g. gender" maxlength="40"></div></div>`).join('');
+  return `<details class="q-why" ${open ? 'open' : ''} data-why="${q.id}"><summary>Explain the answer <span class="hint">pupils see this after answering</span></summary>
+    <label class="sr" for="why-${q.id}">Why the right answer is right</label>
+    <textarea id="why-${q.id}" data-field="why" rows="2" maxlength="400" placeholder="Why “${esc(LB.isImg(right) ? 'the picture' : String(right || '').slice(0, 40) || '…')}” is right">${esc(q.why || '')}</textarea>
+    ${wrong}</details>`;
+}
+// Mistake types already used in your sets, offered as you type
+function misTags() {
+  const seen = new Map();
+  sets.filter(mine).forEach(x => x.questions.forEach(q => (q.mis || []).forEach(t => { t = String(t || '').trim(); if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); })));
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 function previewHTML(q) {
   return `<span class="lab">Pupil sees</span><div class="pv-q">${q.image ? `<img class="q-thumb big" src="${esc(LB.safeSrc(q.image))}" alt="">` : ''}${esc(q.q) || (q.image ? '' : '<span style="color:var(--muted)">Question text</span>')}</div>
@@ -1349,6 +1393,16 @@ app.addEventListener('click', async e => {
     case 'back': view = { name: 'library', folder: view.folder || 'mine' }; ui = { search: ui.search }; render(); break;
     case 'assignments': await flushAll(); view = { name: 'assignments', folder: view.folder }; ui = {}; render(); break;
     case 'assignment': view = { name: 'assignment', id, folder: view.folder }; ui = {}; loadResults(); break;
+    case 'classes': await flushAll(); view = { name: 'classes', folder: view.folder }; ui = {}; render(); break;
+    case 'class': view = { name: 'class', id, folder: view.folder }; ui = {}; openClass(); break;
+    case 'class-rename': ui.renaming = true; render(); break;
+    case 'class-archive': classUpdate(view.id, { archived: !getClass(view.id).archived }); break;
+    case 'class-ask-del': ui.confirmDel = true; render(); break;
+    case 'class-no-del': ui.confirmDel = false; render(); break;
+    case 'class-del': deleteClass(view.id); break;
+    case 'class-review-live': reviewLive(getClass(view.id)); break;
+    case 'class-review-hw': reviewHomework(getClass(view.id)); break;
+    case 'class-set': ui.classSet = t.dataset.set || ''; render(); break;
     case 'assign-new': await flushAll(); view = { name: 'assign-new', setId: t.dataset.id || null, folderId: t.dataset.folder || null, folder: view.folder }; ui = {}; render(); break;
     case 'refresh-results': loadResults(); break;
     case 'pupil-row': ui.openPupil = ui.openPupil === t.dataset.name ? null : t.dataset.name; render(); break;
@@ -1399,6 +1453,7 @@ app.addEventListener('click', async e => {
     case 'ans-pic-clear': q.answers[+t.dataset.i] = ''; queueSave(set); render(); { const el = document.getElementById(`a-${q.id}-${t.dataset.i}`); if (el) el.focus(); } break;
     case 'rm-ans': {
       const j = +t.dataset.i; q.answers.splice(j, 1);
+      ['whys', 'mis'].forEach(k => { if (Array.isArray(q[k])) q[k].splice(j, 1); });
       if (q.correct === j) q.correct = 0; else if (q.correct > j) q.correct--;
       queueSave(set); render(); break;
     }
@@ -1444,6 +1499,8 @@ app.addEventListener('submit', e => {
   if (e.target.id === 'pw-form') return onPassword(e);
   if (e.target.id === 'add-teacher') return onAddTeacher(e);
   if (e.target.id === 'assign-form') return createAssignment();
+  if (e.target.id === 'new-class') return createClass(e.target);
+  if (e.target.id === 'rename-class') { const v = e.target.querySelector('input').value.trim(); if (v) classUpdate(view.id, { name: v.slice(0, 60) }); return; }
   const form = e.target.dataset.form;
   if (form === 'new-folder') {
     const name = document.getElementById('new-folder-name').value.trim();
@@ -1476,6 +1533,13 @@ app.addEventListener('input', e => {
   const card = t.closest('[data-qid]'); if (!card) return;
   const q = set.questions.find(x => x.id === card.dataset.qid);
   if (field === 'q') q.q = t.value;
+  if (field === 'why') { q.why = t.value; if (!q.why.trim()) delete q.why; queueSave(set); return; }
+  if (field === 'whys' || field === 'mis') {
+    const arr = q[field] = Array.from({ length: q.answers.length }, (_, j) => (q[field] || [])[j] || '');
+    arr[+t.dataset.i] = t.value;
+    if (!arr.some(x => String(x).trim())) delete q[field];
+    queueSave(set); return;
+  }
   if (field === 'ans') {
     q.answers[+t.dataset.i] = t.value;
     if (LB.isImg(ansIn(t.value))) { q.answers[+t.dataset.i] = ansIn(t.value); queueSave(set); render(); return; }   // pasted an image address
@@ -1561,4 +1625,158 @@ sb.auth.onAuthStateChange((event, session) => {
   }
   booted = true;
 });
+
+// Remember which explanation panels are open, so they stay open when the editor redraws
+app.addEventListener('toggle', e => {
+  const d = e.target; if (!d.dataset || !d.dataset.why) return;
+  ui.whyOpen = ui.whyOpen || new Set();
+  if (d.open) ui.whyOpen.add(d.dataset.why); else ui.whyOpen.delete(d.dataset.why);
+}, true);
+
+/* ---------- Classes ----------
+   A class keeps class totals for each question it meets (never a pupil's name) and a review schedule:
+   five boxes with growing gaps of 1, 3, 7, 14 and 30 days. Live games and homework codes linked to the
+   class feed it. */
+const getClass = id => classes.find(c => c.id === id);
+const liveClasses = () => classes.filter(c => !c.archived);
+const lastClass = () => { try { return localStorage.getItem(cfg.storagePrefix + '.lastClass') || ''; } catch (e) { return ''; } };
+const classDue = c => (c.items || []).filter(i => i.due_on <= LB.today());
+
+function renderClasses() {
+  const list = [...liveClasses(), ...classes.filter(c => c.archived)];
+  return `<div class="toolbar"><button class="btn ghost small" data-act="back">← All sets</button></div>
+  <div class="main-head"><div><h1>Classes</h1><p>A class keeps a review schedule. Pick the class when you host a live game or set homework, and the questions it gets wrong come back after growing gaps: the next day, then 3, 7, 14 and 30 days. Ludus saves only the class’s totals for each question, never a pupil’s name.</p></div></div>
+  <form class="panel-form" id="new-class" style="margin-bottom:20px;max-width:520px"><h2>New class</h2>
+    <div class="ed-row"><label class="sr" for="class-name">Class name</label><input class="in" id="class-name" maxlength="60" placeholder="e.g. 7B Latin" required style="flex:1"><button class="btn primary">Add class</button></div></form>
+  ${list.length ? `<div class="class-grid">${list.map(c => `<button class="class-card ${c.archived ? 'archived' : ''}" data-act="class" data-id="${c.id}">
+      <b>${esc(c.name)}</b><span>${c.archived ? 'Archived' : c.items ? `${classDue(c).length} due for review · ${c.items.length} questions tracked` : 'Open to see its schedule'}</span></button>`).join('')}</div>`
+    : '<div class="empty"><h2>No classes yet</h2><p>Add one above, then choose it when you host a game or set homework.</p></div>'}`;
+}
+async function createClass(form) {
+  const name = form.querySelector('#class-name').value.trim(); if (!name) return;
+  const { data, error } = await sb.from('classes').insert({ name: name.slice(0, 60) }).select('*').single();
+  if (error) return fail('Couldn’t add the class', error);
+  classes.push(data); classes.sort((a, b) => a.name.localeCompare(b.name));
+  view = { name: 'class', id: data.id }; ui = {}; openClass();
+}
+async function classUpdate(id, patch) {
+  const c = getClass(id); if (!c) return;
+  const { error } = await sb.from('classes').update(patch).eq('id', id);
+  if (error) return fail('Couldn’t save the class', error);
+  Object.assign(c, patch); ui.renaming = false; render();
+}
+async function deleteClass(id) {
+  const { error } = await sb.from('classes').delete().eq('id', id);
+  if (error) return fail('Couldn’t delete the class', error);
+  classes = classes.filter(c => c.id !== id); assignments.forEach(a => { if (a.class_id === id) a.class_id = null; });
+  view = { name: 'classes' }; ui = {}; render(); toast('Class deleted, with its review schedule.');
+}
+async function openClass() {
+  const c = getClass(view.id); if (!c) { view = { name: 'classes' }; return render(); }
+  ui.loading = true; render();
+  try { await syncClass(c); } catch (e) { console.error(e); toast('Couldn’t count the latest homework plays. Check your connection.', true); }
+  const { data, error } = await sb.from('class_items').select('*').eq('class_id', c.id);
+  if (error) toast('Couldn’t load the class’s schedule. Check your connection.', true);
+  c.items = error ? [] : data || []; ui.loading = false;
+  if (view.name === 'class' && view.id === c.id) render();
+}
+// Homework plays on this class's codes, finished more than two hours ago, are added in day by day
+async function syncClass(c) {
+  const ids = assignments.filter(a => a.class_id === c.id).map(a => a.id);
+  const cutoff = new Date(Date.now() - 2 * 3600e3).toISOString();
+  if (!ids.length || cutoff <= c.synced_at) return;
+  const { data, error } = await sb.from('attempts').select('set_id,log,updated_at').in('assignment_id', ids).gt('updated_at', c.synced_at).lte('updated_at', cutoff);
+  if (error) throw error;
+  const days = new Map();
+  (data || []).forEach(t => {
+    const day = LB.today(new Date(t.updated_at)), list = days.get(day) || [];
+    (t.log || []).forEach(e => list.push({ setId: t.set_id, q: qFor(t.set_id, e.qid), choice: e.choice, right: !!e.right }));
+    days.set(day, list);
+  });
+  for (const day of [...days.keys()].sort()) await LB.saveToClass(sb, c.id, LB.tally(days.get(day)), day);
+  await sb.from('classes').update({ synced_at: cutoff }).eq('id', c.id);
+  c.synced_at = cutoff;
+}
+// The questions a class has met, joined to their sets (questions since deleted are left out)
+function classRows(c) {
+  return (c.items || []).map(i => { const q = qFor(i.set_id, i.qid), set = getSet(i.set_id); return q && set ? { ...i, q, set } : null; }).filter(Boolean);
+}
+function renderClass() {
+  const c = getClass(view.id); if (!c) return renderClasses();
+  const rows = classRows(c), today = LB.today(), due = rows.filter(r => r.due_on <= today);
+  const setIds = [...new Set(rows.map(r => r.set_id))];
+  const shown = ui.classSet ? rows.filter(r => r.set_id === ui.classSet) : rows;
+  const boxes = [1, 2, 3, 4, 5].map(b => shown.filter(r => r.box === b).length), tot = Math.max(1, shown.length);
+  const week = Array.from({ length: 7 }, (_, k) => { const d = LB.addDays(today, k + 1); return { d, n: rows.filter(r => r.due_on === d).length }; });
+  // Mistake types: each wrong answer counts towards the tag the teacher gave that option
+  const mis = new Map();
+  shown.forEach(r => Object.entries(r.wrong || {}).forEach(([k, n]) => {
+    const j = r.q.answers.findIndex(a => String(a) === k), tag = j >= 0 && r.q.mis ? String(r.q.mis[j] || '').trim() : '';
+    if (tag) mis.set(tag, (mis.get(tag) || 0) + n);
+  }));
+  const misList = [...mis.entries()].sort((a, b) => b[1] - a[1]);
+  const worst = shown.filter(r => r.seen > r.right_n).sort((a, b) => (b.seen - b.right_n) / b.seen - (a.seen - a.right_n) / a.seen || (b.seen - b.right_n) - (a.seen - a.right_n)).slice(0, 40);
+  return `<div class="toolbar"><button class="btn ghost small" data-act="classes">← Classes</button></div>
+  <div class="main-head"><div><span class="qlabel">Class${c.archived ? ' · archived' : ''} · ${rows.length} questions tracked from ${setIds.length} ${setIds.length === 1 ? 'set' : 'sets'}</span>
+    ${ui.renaming ? `<form id="rename-class" class="ed-row"><input class="in" value="${esc(c.name)}" maxlength="60" data-autofocus><button class="btn primary small">Save</button></form>` : `<h1>${esc(c.name)}</h1>`}</div>
+    <div class="head-acts"><button class="btn small" data-act="class-rename">Rename</button><button class="btn small" data-act="class-archive">${c.archived ? 'Unarchive' : 'Archive'}</button>
+      ${ui.confirmDel ? `<span class="confirm">Delete ${esc(c.name)} and its review schedule? <button class="btn small danger" data-act="class-del">Delete</button><button class="btn small ghost" data-act="class-no-del">Cancel</button></span>` : '<button class="btn small ghost danger" data-act="class-ask-del">Delete</button>'}</div></div>
+  ${ui.loading ? '<div class="loading">Loading the schedule…</div>' : !rows.length ? `<div class="empty"><h2>Nothing tracked yet</h2><p>Host a live game and choose <b>${esc(c.name)}</b> on the setup screen, or pick this class when you set homework. Each question the class meets then joins its review schedule.</p></div>` : `
+  <section class="class-due">
+    <div><h2>${due.length ? `${due.length} question${due.length === 1 ? '' : 's'} due for review` : 'Nothing due today'}</h2>
+      <p class="hint">${due.length ? `From ${[...new Set(due.map(r => r.set_id))].length} ${[...new Set(due.map(r => r.set_id))].length === 1 ? 'set' : 'sets'}, the shakiest first. A short mixed review now is worth more than a long one later.` : 'Questions come back here when their gap is up.'}</p>
+      <div class="ed-row"><button class="btn primary" data-act="class-review-live" ${due.length ? '' : 'disabled'}>▶ Review in class</button><button class="btn" data-act="class-review-hw" ${due.length ? '' : 'disabled'}>📝 Review as homework</button></div></div>
+    <div class="week">${week.map(w => `<div class="day ${w.n ? 'on' : ''}"><span>${new Date(w.d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${w.n}</b></div>`).join('')}</div>
+  </section>
+  ${setIds.length > 1 ? `<div class="seg class-sets"><button class="${ui.classSet ? '' : 'on'}" data-act="class-set" data-set="">All sets</button>${setIds.map(id => `<button class="${ui.classSet === id ? 'on' : ''}" data-act="class-set" data-set="${id}">${esc(getSet(id).title || 'Untitled set')}</button>`).join('')}</div>` : ''}
+  <section class="class-boxes"><h2 class="side-h">Where the questions are</h2>
+    <div class="box-bar">${boxes.map((n, i) => n ? `<i class="b${i + 1}" style="flex:${n}" title="${L_box(i + 1)}: ${n}"></i>` : '').join('')}</div>
+    <div class="box-key">${boxes.map((n, i) => `<span><i class="b${i + 1}"></i>${L_box(i + 1)} <b>${n}</b> <small>${Math.round(100 * n / tot)}%</small></span>`).join('')}</div></section>
+  ${misList.length ? `<section class="class-mis"><h2 class="side-h">Common mistakes</h2><div class="mis-chips">${misList.map(([t, n]) => `<span class="mis-chip">${esc(t)} <b>×${n}</b></span>`).join('')}</div></section>` : ''}
+  <section class="class-wrong"><h2 class="side-h">Where the wrong answers went</h2>
+    ${worst.length ? `<p class="hint">The questions the class finds hardest. Each bar shows how the class’s answers split; tag a wrong answer with a mistake type in the editor to see it counted above.</p>
+    <ol class="wrong-list">${worst.map(wrongRow).join('')}</ol>` : '<p class="hint">No wrong answers yet.</p>'}</section>`}`;
+}
+const L_box = b => LB.BOX_NAMES[b];
+function wrongRow(r) {
+  const right = r.right_n, picks = r.q.answers.map((a, j) => ({ a, j, n: j === r.q.correct ? right : (r.wrong || {})[String(a)] || 0 }));
+  const typed = Object.entries(r.wrong || {}).filter(([k]) => k.startsWith('t:')).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const pct = Math.round(100 * right / Math.max(1, r.seen));
+  return `<li><div class="wq"><div class="rq">${LB.qHTML(r.q)}</div><span class="hint">${esc(r.set.title || 'Untitled set')} · ${pct}% right of ${r.seen} · ${L_box(r.box)}, due ${r.due_on <= LB.today() ? 'now' : fmtDay(r.due_on + 'T12:00')}</span></div>
+    <div class="picks">${picks.map(p => `<div class="pick-row ${p.j === r.q.correct ? 'ok' : ''}"><span class="pa">${LB.ansHTML(p.a)}</span><span class="pbar"><i style="width:${Math.round(100 * p.n / Math.max(1, r.seen))}%"></i></span><b>${p.n}</b>${p.j !== r.q.correct && r.q.mis && String(r.q.mis[p.j] || '').trim() ? `<span class="mis-chip small">${esc(r.q.mis[p.j])}</span>` : ''}</div>`).join('')}
+      ${typed.length ? `<div class="hint">Typed: ${typed.map(([k, n]) => `“${esc(k.slice(2))}” ×${n}`).join(', ')}</div>` : ''}</div></li>`;
+}
+// The questions due now, shakiest first, copied with a note of where each came from
+function dueQuestions(c) {
+  const today = LB.today();
+  return classRows(c).filter(r => r.due_on <= today).sort((a, b) => a.box - b.box || a.due_on.localeCompare(b.due_on)).slice(0, 40)
+    .map(r => ({ ...r.q, setId: r.set_id }));
+}
+const commonSubject = qs => { const n = new Map(); qs.forEach(q => { const s = (getSet(q.setId) || {}).subject; if (s) n.set(s, (n.get(s) || 0) + 1); }); return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || null; };
+const copyQ = q => ({ id: LB.rid(10), q: q.q, image: q.image || undefined, answers: q.answers.slice(), correct: q.correct, why: q.why || undefined, whys: q.whys || undefined, mis: q.mis || undefined, src: q.src || { s: q.setId, q: q.id } });
+// One review set per class, refilled with whatever is due each time
+async function reviewLive(c) {
+  const qs = dueQuestions(c); if (!qs.length) return;
+  const row = { title: `${c.name} review`, subject: commonSubject(qs), questions: qs.map(copyQ) };
+  try {
+    let set = c.review_set_id && getSet(c.review_set_id);
+    if (set) {
+      const { error } = await sb.from('sets').update(row).eq('id', set.id); if (error) throw error;
+      Object.assign(set, row);
+    } else {
+      set = await insertSet({ ...row, folder_id: null, tags: ['Review'] }); if (!set) return;
+      await sb.from('classes').update({ review_set_id: set.id }).eq('id', c.id); c.review_set_id = set.id;
+    }
+    location.href = `host.html?set=${encodeURIComponent(set.id)}&class=${encodeURIComponent(c.id)}`;
+  } catch (e) { fail('Couldn’t make the review game', e); }
+}
+async function reviewHomework(c) {
+  const qs = dueQuestions(c); if (!qs.length) return;
+  try {
+    const { set, asg } = await LB.makeRevision(sb, { title: `${c.name} review · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, subject: commonSubject(qs), questions: qs, classId: c.id, tags: ['Review'] });
+    set.tags = Array.isArray(set.tags) ? set.tags : []; sets.unshift(set); assignments.unshift(asg);
+    view = { name: 'assignment', id: asg.id }; ui = {}; render(); loadResults();
+    toast(`Review homework made: ${qs.length} question${qs.length === 1 ? '' : 's'}, code ${asg.code}, due in a week. Its plays count towards ${c.name}’s schedule.`);
+  } catch (e) { fail('Couldn’t make the review homework', e); }
+}
 })();

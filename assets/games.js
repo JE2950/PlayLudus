@@ -102,7 +102,7 @@
         S.frozen = true;
         S.toks.forEach((t, j) => { t.el.classList.toggle('right', j === r.correctIndex); t.el.classList.toggle('wrong', !r.right && j === r.choice); });
         msg.className = 'arc-msg show ' + (r.right ? 'good' : 'bad');
-        msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>` : `<b>${esc(r.note || 'Not quite')}</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>`;
+        msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>` : `<b>${esc(r.note || 'Not quite')}</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>${r.why && !r.right ? `<span class="why">${esc(r.why)}</span>` : ''}`;
         game.result && game.result(r);
       },
       pause(on) { paused = !!on; tune(); },
@@ -463,7 +463,7 @@
         if (style === 'hangman' && r.answer) renderHang([...String(r.answer).trim()], (S.q && S.q.misses) || []);
         msg.className = 'arc-msg show ' + (r.right ? 'good' : 'bad');
         const ans = esc(String(r.answer || '').trim());
-        msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>${r.typed && r.exact === false ? `<span>Answer: <b class="plain">${ans}</b></span>` : ''}` : `<b>${esc(r.note || 'Not quite')}</b><span>It was <b class="plain">${ans}</b></span>`;
+        msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>${r.typed && r.exact === false ? `<span>Answer: <b class="plain">${ans}</b></span>` : ''}` : `<b>${esc(r.note || 'Not quite')}</b><span>It was <b class="plain">${ans}</b></span>${r.why && !r.right ? `<span class="why">${esc(r.why)}</span>` : ''}`;
       },
       pause() {},
       destroy() { S.dead = true; document.removeEventListener('keydown', onKey); el.innerHTML = ''; }
@@ -1091,7 +1091,7 @@
           say(`<b>Correct! +${coins} 🪙</b><span>Towers powered for ${secs} more seconds${dbl ? ' · double coins' : bonus ? ' · streak bonus' : ''}</span>`, true, 900);
         } else {
           S.streak = 0;
-          say(`<b>Not quite</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>`, false, Math.max(1700, r.lockMs || 0));
+          say(`<b>Not quite</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>${r.why && !r.right ? `<span class="why">${esc(r.why)}</span>` : ''}`, false, Math.max(1700, r.lockMs || 0));
         }
         if (!menu.hidden) openMenu(+menu.dataset.pad);
       },

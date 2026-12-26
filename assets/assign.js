@@ -29,7 +29,9 @@ const rq = q => `${q.image && LB.safeSrc(q.image) ? `<img class="q-thumb" src="$
 const cleanSet = s => ({ ...s, questions: (s.questions || []).filter(validQ).map(q => {
   const seen = new Set([String(q.answers[q.correct]).trim().toLowerCase()]);
   const kept = q.answers.map((a, j) => [String(a), j]).filter(([a, j]) => a.trim() && (j === q.correct || !seen.has(a.trim().toLowerCase()) && seen.add(a.trim().toLowerCase())));
-  return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct) };
+  const along = arr => Array.isArray(arr) && arr.some(x => String(x || '').trim()) ? kept.map(k => String(arr[k[1]] || '')) : undefined;
+  return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct),
+    why: String(q.why || '').trim() || undefined, whys: along(q.whys), mis: along(q.mis) };
 }) });
 const fishing = () => A && A.mode === 'fishing';
 /* How the pupil chooses to play: answer buttons, or one of the arcade games (games.js). Remembered on this device. */
@@ -127,14 +129,15 @@ function answer(shown, word) {
   const choice = word ? word.choice : perm[shown], right = word ? word.right : choice === q.correct;
   G.pick = shown;
   scoreLocal(q, right, choice);
-  if (!right && !arcadeOn()) setTimeout(() => { if (V.screen === 'play' && G && G.phase === 'feedback') render(); }, LB.WRONG_LOCK_MS + 20);
+  const why = LB.whyFor(q, choice, right), lockMs = right ? 0 : LB.WRONG_LOCK_MS + (why ? LB.WHY_MS : 0);
+  if (!right && !arcadeOn()) setTimeout(() => { if (V.screen === 'play' && G && G.phase === 'feedback') render(); }, lockMs + 20);
   G.phase = 'feedback';
   if (arcadeOn() && arc) {
     const note = right ? (G.fish ? `${G.fish.icon ? 'You found' : 'You caught'} ${LB.catchPhrase(G.fish)}! ${LB.fmtCatch(G.fish.kg)}` : `Correct! +${G.gain}`) : (fishing() ? LB.missText() : 'Not quite');
-    arc.result({ right, choice: shown, correctIndex: perm.indexOf(q.correct), answer: q.answers[q.correct], typed: word && word.typed, exact: word && word.exact, note });
+    arc.result({ right, choice: shown, correctIndex: perm.indexOf(q.correct), answer: q.answers[q.correct], typed: word && word.typed, exact: word && word.exact, note, why, lockMs });
     const h = document.getElementById('hud-slot'); if (h) h.innerHTML = hud();
     clearTimeout(arcT);
-    arcT = setTimeout(() => { if (!G || G.phase === 'over' || !arc) return; deal(); arc.question(payload()); const h2 = document.getElementById('hud-slot'); if (h2) h2.innerHTML = hud(); }, right ? 900 : Math.max(1800, LB.WRONG_LOCK_MS));
+    arcT = setTimeout(() => { if (!G || G.phase === 'over' || !arc) return; deal(); arc.question(payload()); const h2 = document.getElementById('hud-slot'); if (h2) h2.innerHTML = hud(); }, right ? 900 : Math.max(1800, lockMs));
   } else render();
 }
 /* One marked answer: the log, the streak and the points or the catch */
@@ -150,7 +153,7 @@ function scoreLocal(q, right, choice) {
       if (!G.biggest || f.kg > G.biggest.kg) G.biggest = f;
     } else { G.gain = Math.round(LB.BASE * multFor(G.streak)); G.score += G.gain; }
     G.weakIds.delete(q.id);
-  } else { G.lost = G.streak; G.streak = 0; G.lockUntil = Date.now() + LB.WRONG_LOCK_MS; }
+  } else { G.lost = G.streak; G.streak = 0; G.lockUntil = Date.now() + LB.WRONG_LOCK_MS + (LB.whyFor(q, choice, false) ? LB.WHY_MS : 0); }
   if (!fishing()) { if (right) RUNNER.boost(); else RUNNER.trip(); }
   if (G.answered % 5 === 0) save(false);
 }
@@ -290,8 +293,8 @@ function render() {
         const right = G.log[G.log.length - 1].right;
         verdict = right
           ? (G.fish ? `<div class="verdict good pop catch-row"><div>${LB.catchSVG(G.fish, 72)}</div><div><h3>${esc(G.fish.name)}! ${LB.fmtCatch(G.fish.kg)}</h3><p>${LB.FISH_TIERS[G.fish.tier].name} · streak ${G.streak}</p></div>`
-                    : `<div class="verdict good pop"><div><h3>Correct! +${G.gain}</h3><p>Streak ${G.streak} · ${fmtMult(multFor(G.streak))}</p></div>`)
-          : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText() : 'Not quite'}</h3><p>The right answer is highlighted.${G.lost > 1 ? ` Streak of ${G.lost} lost.` : ''}</p></div>`;
+                    : `<div class="verdict good pop"><div><h3>Correct! +${G.gain}</h3><p>Streak ${G.streak} · ${fmtMult(multFor(G.streak))}</p>${LB.whyHTML(G.cur.q, null, true)}</div>`)
+          : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText() : 'Not quite'}</h3><p>The right answer is highlighted.${G.lost > 1 ? ` Streak of ${G.lost} lost.` : ''}</p>${LB.whyHTML(G.cur.q, G.cur.perm[G.pick], false)}</div>`;
         verdict += `<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-a="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div>`;
       }
       h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${G.answered + (done ? 0 : 1)}</span>${LB.qHTML(G.cur.q)}${answersHTML(done)}
@@ -301,7 +304,7 @@ function render() {
     case 'over': {
       const acc = G.answered ? Math.round(100 * G.correct / G.answered) : 0;
       const wrong = new Map(); G.log.forEach(e => { if (!e.right) wrong.set(e.qid, e.choice); });
-      const review = [...wrong].map(([qid, c]) => { const q = G.set.questions.find(x => x.id === qid); return q ? { q, yours: LB.said(q, c), answer: q.answers[q.correct] } : null; }).filter(Boolean);
+      const review = [...wrong].map(([qid, c]) => { const q = G.set.questions.find(x => x.id === qid); return q ? { q, c, yours: LB.said(q, c), answer: q.answers[q.correct] } : null; }).filter(Boolean);
       h = `<div class="wrap play"><div class="stage center pop">
         <span class="qlabel">Finished · ${esc(G.set.title || '')}</span>
         <div class="hero-n">${fishing() ? LB.fmtCatch(G.kg) : G.score.toLocaleString('en-GB')}</div><span class="hint">${fishing() ? (LB.catchUnit() ? 'found' : 'caught') : 'points'}</span>
@@ -309,7 +312,7 @@ function render() {
           <div class="stat"><div class="k">Correct</div><div class="v">${G.correct}/${G.answered}</div></div>
           <div class="stat"><div class="k">Accuracy</div><div class="v">${acc}%</div></div>
           <div class="stat"><div class="k">Best streak</div><div class="v">${G.best}</div></div></div>
-        ${review.length ? `<div class="review"><h2 class="side-h">Questions to look at again</h2><ol>${review.map(r => `<li><div class="rq">${rq(r.q)}</div><div class="ra"><span class="yours">You said: ${LB.ansHTML(r.yours)}</span><span class="right">Answer: ${LB.ansHTML(r.answer)}</span></div></li>`).join('')}</ol></div>` : (G.answered ? '<p class="hint" style="margin:0">No questions wrong.</p>' : '')}
+        ${review.length ? `<div class="review"><h2 class="side-h">Questions to look at again</h2><ol>${review.map(r => `<li><div class="rq">${rq(r.q)}</div><div class="ra"><span class="yours">You said: ${LB.ansHTML(r.yours)}</span><span class="right">Answer: ${LB.ansHTML(r.answer)}</span></div>${LB.whyHTML(r.q, r.c, false)}</li>`).join('')}</ol></div>` : (G.answered ? '<p class="hint" style="margin:0">No questions wrong.</p>' : '')}
         <p class="hint" id="saved-note" style="margin:0">${G.answered ? 'Saving…' : ''}</p>
         <div class="ed-row" style="justify-content:center"><button class="btn primary" data-a="go" data-autofocus>Play again</button>${A.sets.length > 1 ? '<button class="btn" data-a="back">Choose another set</button>' : ''}</div>
       </div></div>`;

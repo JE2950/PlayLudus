@@ -177,9 +177,42 @@ L.fishSVG = (tier, shape, size = 120) => {
 };
 
 
+/* ---------- The research behind each feature, shown in the tours ----------
+   Each entry: what the evidence says in a sentence or two, and the study to read. */
+L.EVIDENCE = {
+  retrieval: { why: 'Answering from memory makes learning stick better than rereading. A review of 272 results found practice tests beat restudying, and the gain was bigger on tests taken days later.',
+    cite: 'Adesope, Trevisan & Sundararajan (2017). Rethinking the use of tests: a meta-analysis of practice testing. Review of Educational Research, 87(3), 659–701.', url: 'https://doi.org/10.3102/0034654316689306' },
+  spacing: { why: 'The same practice spread over several days beats one long session. Eleven-year-olds taught words a week apart remembered almost three times as many five weeks later.',
+    cite: 'Sobel, Cepeda & Kapler (2011). Spacing effects in real-world classroom vocabulary learning. Applied Cognitive Psychology, 25(5), 763–767.', url: 'https://doi.org/10.1002/acp.1747' },
+  repeat: { why: 'Items dropped from practice once recalled are forgotten far faster. Keeping the hard ones coming round, and testing them again, is what makes them last.',
+    cite: 'Karpicke & Roediger (2008). The critical importance of retrieval for learning. Science, 319(5865), 966–968.', url: 'https://doi.org/10.1126/science.1152408' },
+  feedback: { why: 'Feedback that explains why helps far more than a tick or a cross. Across 435 studies, the more information feedback carried, the bigger its effect on learning.',
+    cite: 'Wisniewski, Zierer & Hattie (2020). The power of feedback revisited: a meta-analysis of educational feedback research. Frontiers in Psychology, 10, 3087.', url: 'https://doi.org/10.3389/fpsyg.2019.03087' },
+  correct: { why: 'Showing the right answer straight after a multiple-choice question corrects the error and stops a wrong option sticking in the memory.',
+    cite: 'Butler & Roediger (2008). Feedback enhances the positive effects and reduces the negative effects of multiple-choice testing. Memory & Cognition, 36(3), 604–616.', url: 'https://doi.org/10.3758/MC.36.3.604' },
+  formative: { why: 'Using pupils’ answers to decide what to teach next is one of the most powerful things a teacher can do. A wrong option that matches a known mistake shows what a pupil thinks, not only that he is wrong.',
+    cite: 'Black & Wiliam (1998). Assessment and classroom learning. Assessment in Education, 5(1), 7–74.', url: 'https://doi.org/10.1080/0969595980050102' },
+  generation: { why: 'Recalling and writing the answer, then being told if it is right, beats picking it from a list on later tests of either kind.',
+    cite: 'Kang, McDermott & Roediger (2007). Test format and corrective feedback modify the effect of testing on long-term retention. European Journal of Cognitive Psychology, 19(4–5), 528–558.', url: 'https://doi.org/10.1080/09541440701326154' },
+  interleave: { why: 'Mixing old topics in with new ones, so pupils must tell them apart, beats practising one topic at a time. In a trial across 54 classes, mixed practice scored 61% against 38% a month later.',
+    cite: 'Rohrer, Dedrick, Hartwig & Cheung (2020). A randomized controlled trial of interleaved mathematics practice. Journal of Educational Psychology, 112(1), 40–52.', url: 'https://doi.org/10.1037/edu0000367' },
+  difficulty: { why: 'Learning goes fastest when questions are hard enough that some go wrong. A modelling study puts the best point at about 85% right, which is what the adaptive difficulty aims for.',
+    cite: 'Wilson, Shenhav, Straccia & Cohen (2019). The eighty five percent rule for optimal learning. Nature Communications, 10, 4646.', url: 'https://doi.org/10.1038/s41467-019-12552-4' },
+  games: { why: 'Game elements give small gains on average. They work best when competition is mixed with teamwork and a story, and less well as points and prizes on their own.',
+    cite: 'Sailer & Homner (2020). The gamification of learning: a meta-analysis. Educational Psychology Review, 32, 77–112.', url: 'https://doi.org/10.1007/s10648-019-09498-w' },
+  rewards: { why: 'Prizes pupils expect to earn, such as coins and shops, lower children’s own interest in a task. Ludus keeps scores inside the game and has no shop.',
+    cite: 'Deci, Koestner & Ryan (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. Psychological Bulletin, 125(6), 627–668.', url: 'https://doi.org/10.1037/0033-2909.125.6.627' },
+  pictures: { why: 'Words learnt with a picture are remembered better than words alone, because the memory is stored two ways.',
+    cite: 'Clark & Paivio (1991). Dual coding theory and education. Educational Psychology Review, 3(3), 149–210.', url: 'https://doi.org/10.1007/BF01320076' },
+  mastery: { why: 'Moving a topic on only once it is secure, and going back to what isn’t, raised results by about half a standard deviation across 108 studies, most for weaker pupils.',
+    cite: 'Kulik, Kulik & Bangert-Drowns (1990). Effectiveness of mastery learning programs: a meta-analysis. Review of Educational Research, 60(2), 265–299.', url: 'https://doi.org/10.3102/00346543060002265' },
+  techniques: { why: 'Of ten common study methods, practice testing and spreading practice out were the two rated most useful, across ages and subjects.',
+    cite: 'Dunlosky, Rawson, Marsh, Nathan & Willingham (2013). Improving students’ learning with effective learning techniques. Psychological Science in the Public Interest, 14(1), 4–58.', url: 'https://doi.org/10.1177/1529100612453266' }
+};
+
 /* ---------- Guided tour (the "?" button), after the Division Screen's tour ----------
    LB.tour.start(steps) runs one. Tours only ever start from the ? button or the ? key.
-   A step: { sel, title, text }. A step whose element isn't on screen sits in the middle with no spotlight. */
+   A step: { sel, title, text, ev } where ev names an L.EVIDENCE entry for a "Why it works" note. A step whose element isn't on screen sits in the middle with no spotlight. */
 L.tour = (() => {
   let steps = [], i = 0, el = null;
   const q = s => (s ? [...document.querySelectorAll(s)].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) : null);
@@ -187,6 +220,7 @@ L.tour = (() => {
     if (el) return el;
     el = document.createElement('div'); el.className = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'tour-title');
     el.innerHTML = `<div class="tour-spot"></div><div class="tour-card"><div class="tour-step"></div><h4 id="tour-title"></h4><p class="tour-text"></p>
+      <div class="tour-ev"><b>Why it works</b><p class="tour-why"></p><a class="tour-ref" target="_blank" rel="noopener"></a></div>
       <div class="tour-row"><button class="btn" data-tour="back">Back</button><button class="btn primary" data-tour="next">Next</button><button class="btn" data-tour="end">Close</button></div></div>`;
     el.addEventListener('click', e => { const b = e.target.closest('[data-tour]'); if (!b) return; const a = b.dataset.tour; if (a === 'back') step(-1); else if (a === 'next') step(1); else stop(); });
     document.addEventListener('keydown', e => {
@@ -204,6 +238,9 @@ L.tour = (() => {
     el.querySelector('.tour-step').textContent = `Step ${i + 1} of ${steps.length}`;
     el.querySelector('#tour-title').textContent = st.title;
     el.querySelector('.tour-text').textContent = st.text;
+    const ev = st.ev && L.EVIDENCE[st.ev], box = el.querySelector('.tour-ev');
+    box.hidden = !ev;
+    if (ev) { box.querySelector('.tour-why').textContent = ev.why; const a = box.querySelector('.tour-ref'); a.textContent = ev.cite; a.href = ev.url; }
     el.querySelector('[data-tour="back"]').disabled = i === 0;
     el.querySelector('[data-tour="next"]').textContent = i === steps.length - 1 ? 'Finish' : 'Next';
     const t = q(st.sel); if (t) t.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -325,19 +362,85 @@ L.checkName = raw => {
    due in a week. Used from an assignment's results and from a live game's results. */
 L.CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 L.newCode = () => { const a = new Uint32Array(5); crypto.getRandomValues(a); return Array.from(a, n => L.CODE_CHARS[n % L.CODE_CHARS.length]).join(''); };
-L.makeRevision = async (sb, { title, subject, questions }) => {
-  const qs = questions.map(q => ({ id: L.rid ? L.rid(10) : Math.random().toString(36).slice(2, 12), q: q.q, image: q.image || undefined, answers: q.answers.slice(), correct: q.correct }));
-  let row = { title, subject: subject || null, questions: qs, folder_id: null, tags: ['Revision'] };
+L.makeRevision = async (sb, { title, subject, questions, classId, tags = ['Revision'] }) => {
+  const qs = questions.map(q => ({ id: L.rid(10), q: q.q, image: q.image || undefined, answers: q.answers.slice(), correct: q.correct,
+    why: q.why || undefined, whys: q.whys || undefined, mis: q.mis || undefined, src: q.src || (q.setId ? { s: q.setId, q: q.id } : undefined) }));
+  let row = { title, subject: subject || null, questions: qs, folder_id: null, tags };
   let r = await sb.from('sets').insert(row).select('*').single();
   if (r.error && /tags/i.test(r.error.message || '')) { delete row.tags; r = await sb.from('sets').insert(row).select('*').single(); }
   if (r.error) throw r.error;
   const set = r.data, due = new Date(Date.now() + 7 * 864e5); due.setHours(18, 0, 0, 0);
   for (let i = 0; i < 5; i++) {
-    const a = await sb.from('assignments').insert({ title, mode: 'classic', minutes: 10, due_at: due.toISOString(), set_id: set.id, folder_id: null, code: L.newCode() }).select('*').single();
+    const a = await sb.from('assignments').insert({ title, mode: 'classic', minutes: 10, due_at: due.toISOString(), set_id: set.id, folder_id: null, code: L.newCode(), ...(classId ? { class_id: classId } : {}) }).select('*').single();
     if (!a.error) return { set, asg: a.data };
     if (!/duplicate|unique/i.test(a.error.message || '')) throw a.error;
   }
   throw new Error('Couldn’t make a code');
+};
+/* ---------- Explanations ----------
+   A question can carry q.why (why the right answer is right), q.whys[i] (why someone might pick
+   wrong answer i, and what to think instead) and q.mis[i] (a short tag naming the mistake). */
+L.whyFor = (q, choice, right) => {
+  if (!q) return '';
+  if (!right && typeof choice === 'number' && q.whys && String(q.whys[choice] || '').trim()) return String(q.whys[choice]).trim();
+  return String(q.why || '').trim();
+};
+L.whyHTML = (q, choice, right) => { const w = L.whyFor(q, choice, right); return w ? `<span class="why">${L.esc(w)}</span>` : ''; };
+L.WHY_MS = 2500;   // extra time on a wrong answer when there is an explanation to read
+
+/* ---------- Classes: a review schedule kept as class totals ----------
+   Nothing here names a pupil. For each question the class has met: answers, right answers, which
+   wrong answers were picked, and a Leitner box. Box 1 comes back the next day, then 3, 7, 14 and 30 days. */
+L.BOX_DAYS = [0, 1, 3, 7, 14, 30];
+L.BOX_NAMES = ['', 'New or shaky', 'Learning', 'Getting there', 'Nearly secure', 'Secure'];
+L.today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+L.addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return L.today(d); };
+// The class's result on one question in one session moves it between boxes.
+// 80% or more right: up a box, but only when it was due (reviewing early doesn't count as spacing).
+// 50 to 79%: down a box. Under 50%: back to box 1.
+L.nextBox = (item, seen, right, today = L.today()) => {
+  const acc = seen ? right / seen : 0;
+  if (!item) { const box = acc >= 0.8 ? 2 : 1; return { box, due_on: L.addDays(today, L.BOX_DAYS[box]) }; }
+  let box = item.box || 1;
+  if (acc >= 0.8) { if (item.due_on > today) return { box, due_on: item.due_on }; box = Math.min(5, box + 1); }
+  else if (acc >= 0.5) box = Math.max(1, box - 1);
+  else box = 1;
+  return { box, due_on: L.addDays(today, L.BOX_DAYS[box]) };
+};
+// What a wrong answer is filed under: the answer's own text, or "t:" and what was typed
+L.wrongKey = (q, choice) => typeof choice === 'number' ? String(q.answers[choice] == null ? '?' : q.answers[choice]) : 't:' + String(choice).slice(0, 40);
+// Where a question really lives: review and revision sets copy questions and remember the original
+L.srcOf = (setId, q) => q && q.src && q.src.s ? { set_id: q.src.s, qid: q.src.q } : { set_id: setId, qid: q.id };
+// Adds marked answers [{ setId, q, choice, right }] up into one entry per question
+L.tally = answers => {
+  const by = new Map();
+  answers.forEach(a => {
+    if (!a.q) return;
+    const { set_id, qid } = L.srcOf(a.setId, a.q), k = set_id + '|' + qid;
+    const e = by.get(k) || { set_id, qid, seen: 0, right: 0, wrong: {} };
+    e.seen++;
+    if (a.right) e.right++; else { const w = L.wrongKey(a.q, a.choice); e.wrong[w] = (e.wrong[w] || 0) + 1; }
+    by.set(k, e);
+  });
+  return [...by.values()];
+};
+// Saves a session's totals into the class's schedule
+L.saveToClass = async (sb, classId, entries, today = L.today()) => {
+  entries = entries.filter(e => e.seen > 0);
+  if (!classId || !entries.length) return 0;
+  const setIds = [...new Set(entries.map(e => e.set_id))];
+  const { data, error } = await sb.from('class_items').select('*').eq('class_id', classId).in('set_id', setIds);
+  if (error) throw error;
+  const have = new Map((data || []).map(r => [r.set_id + '|' + r.qid, r]));
+  const rows = entries.map(e => {
+    const old = have.get(e.set_id + '|' + e.qid), wrong = { ...((old && old.wrong) || {}) };
+    Object.entries(e.wrong).forEach(([k, n]) => (wrong[k] = (wrong[k] || 0) + n));
+    return { class_id: classId, set_id: e.set_id, qid: e.qid, ...L.nextBox(old, e.seen, e.right, today),
+      seen: ((old && old.seen) || 0) + e.seen, right_n: ((old && old.right_n) || 0) + e.right, wrong, last_seen: new Date().toISOString() };
+  });
+  const r = await sb.from('class_items').upsert(rows, { onConflict: 'class_id,set_id,qid' });
+  if (r.error) throw r.error;
+  return rows.length;
 };
 })();
 

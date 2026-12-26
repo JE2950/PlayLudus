@@ -54,6 +54,10 @@ Sets save automatically as you type. Watch for **Saved** next to the logo.
 | `$3 \times 4$`, `$12 \div 3$` | × and ÷ signs |
 | `$2\frac{1}{2}$` | a mixed number |
 
+### Explaining the answer
+
+Under each question, open **Explain the answer**. Write why the right answer is right, and beside each wrong answer what a pupil who picks it has got muddled (for example "Puer is boy. Puella ends in -a."). Pupils see it straight after answering, in live games, homework and the end-of-round review, and a wrong answer with an explanation holds the screen a little longer so there is time to read it. The second box beside each wrong answer is its **mistake type**: a short label such as gender, case or tense. Labels you have used before are offered as you type, and a class's page adds them up.
+
 ### Importing lots of questions at once
 
 Click **Import questions**:
@@ -162,6 +166,21 @@ On the results screen, click **🖨 Weakness sheets**. Each boy gets a page in t
 
 On a live game's results screen, click **📝 Revision homework from mistakes**. Ludus makes a new set of every question anyone got wrong, the most-missed first, and a homework code for it, due in a week. The code shows on the results screen; the set (tagged Revision) and the assignment appear in your library, where you can edit the questions, change the due date or print slips. The same button sits on an assignment's results page and works from the pupils' homework plays.
 
+## Classes and the review schedule
+
+Click **Classes** at the top and add one for each group you teach. Then choose the class on a live game's setup screen, or in the **Class** box when you set homework. Ludus saves only the class's totals for each question (how many answered, how many were right, and how often each wrong answer was picked). It never saves a pupil's name against a class.
+
+Each question the class meets goes into one of five boxes and comes back after a growing gap: the next day, then 3, 7, 14 and 30 days. When a question is due, 80% or more of the class right moves it up a box, 50 to 79% moves it down one, and under 50% sends it back to the start. Getting it right before it is due doesn't move it up, because early practice doesn't count as spacing. Homework plays count once they are two hours old, day by day, when you open the class.
+
+A class's page shows:
+
+- **Due for review:** how many questions are due now, and how many fall due each day this week. **Review in class** fills the class's review set with everything due, mixed across sets, shakiest first, and opens it ready to host. **Review as homework** makes a dated set with a code due in a week. Both feed the schedule again.
+- **Where the questions are:** how many sit in each box, from New or shaky to Secure. Pick a set above it to see that set alone.
+- **Common mistakes:** how often each mistake type was made.
+- **Where the wrong answers went:** the questions the class finds hardest, with how its answers split across the options.
+
+Archive a class at the end of the year to take it out of the lists; Delete removes it and its schedule. Run `supabase/classes.sql` once in the Supabase SQL editor to switch classes on.
+
 ## Assignments and revision folders
 
 Pupils can also play on their own, outside lessons, and you see how they get on.
@@ -198,11 +217,15 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 - If their laptop refreshes or drops out, they rejoin automatically with their score. Moving to a different laptop needs the teacher's say-so (see above).
 - At the end they see their position, accuracy and best streak, plus each question they got wrong with the right answer.
 
+## The research behind it
+
+Each tour (the **?** button) has a **Why it works** note on the steps that describe a learning feature, with a sentence on what the evidence says and a link to the study: retrieval practice, spacing, feedback and explanations, diagnostic wrong answers, typed recall, mixed review, difficulty, pictures, mastery, and the evidence on game elements and rewards that is why Ludus has no shop.
+
 ## Pupil data
 
 **Live games:** pupils' names, answers and scores are held only on the teacher's laptop, and are never saved online. The browser keeps the last game for up to 3 hours so a closed tab can be reopened, then wipes it. They pass through the live-game service in transit without being stored. The only data stored online is teacher accounts and the question sets and folders teachers make. Download the results before closing the tab if you want to keep them.
 
-**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Deleting an assignment deletes its plays, and every play is deleted automatically a year after it happens (run `supabase/cleanup.sql` once in the Supabase SQL editor to switch this on).
+**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Classes hold class totals per question and no names. Deleting an assignment deletes its plays, and every play is deleted automatically a year after it happens (run `supabase/cleanup.sql` once in the Supabase SQL editor to switch this on).
 
 ## Le Petit Bistro (French restaurant game)
 

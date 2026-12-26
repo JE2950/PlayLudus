@@ -52,7 +52,9 @@ async function boot() {
   const questions = (data.questions || []).filter(validQ).map(q => {
     const seen = new Set([String(q.answers[q.correct]).trim().toLowerCase()]);
     const kept = q.answers.map((a, j) => [String(a), j]).filter(([a, j]) => a.trim() && (j === q.correct || !seen.has(a.trim().toLowerCase()) && seen.add(a.trim().toLowerCase())));
-    return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct) };
+    const along = arr => Array.isArray(arr) && arr.some(x => String(x || '').trim()) ? kept.map(k => String(arr[k[1]] || '')) : undefined;
+    return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct),
+      why: String(q.why || '').trim() || undefined, whys: along(q.whys), mis: along(q.mis), src: q.src && q.src.s ? q.src : undefined };
   });
   if (!questions.length) return fatal('This set has no finished questions', 'Add at least one question with two answers first.');
   G = {
@@ -65,7 +67,14 @@ async function boot() {
     pupils: {}, blocked: [], blockedNames: [], qstats: {}
   };
   questions.forEach(q => (G.qstats[q.id] = { seen: 0, right: 0, wrong: {} }));
+  try { G.classId = new URLSearchParams(location.search).get('class') || localStorage.getItem(cfg.storagePrefix + '.class.' + setId) || ''; } catch (e) { G.classId = ''; }
   ui.resume = stored();
+  // Classes are optional: if the table isn't there yet, the picker simply doesn't show
+  sb.from('classes').select('id,name').eq('archived', false).order('name').then(r => {
+    ui.classes = r.error ? null : r.data || [];
+    if (ui.classes && G.classId && !ui.classes.some(c => c.id === G.classId)) G.classId = '';
+    if (G.phase === 'setup') render();
+  }, () => {});
   render();
   THEME.takeover(G.subject, render);   // the subject's look takes over from the library's
 }
@@ -282,6 +291,8 @@ function mark(p, q, right, choice, extra) {
     score: p.score, streak: p.streak, lost: right ? 0 : p.lostStreak, answered: p.answered, correct: p.correct,
     lockMs: right ? 0 : LB.WRONG_LOCK_MS, next: qPayload(p)
   };
+  const why = LB.whyFor(q, choice, right);
+  if (why) { p.lastResult.why = why; if (!right) p.lastResult.lockMs += LB.WHY_MS; }
   if (classSiege() && right) p.tdRight = (p.tdRight || 0) + 1;
   if (pupilsBuild() && right && p.tdRight % 5 === 0) p.tdTok = (p.tdTok || 0) + 1;
   if (pupilsBuild()) p.lastResult.td = tdFor(p);
@@ -362,6 +373,22 @@ function endGame() {
   window.APP.loadXLSX().catch(() => {});
   Object.values(G.pupils).forEach(p => send(chans.get(p.pid), 'state', stateFor(p)));
   persist(true); ui.confirmEnd = false; render();
+  saveClass();
+}
+// The class's totals for each question go into its review schedule (no names)
+async function saveClass() {
+  if (!G.classId || G.classSaved || !ui.classes) return;
+  const entries = G.questions.map(q => {
+    const st = G.qstats[q.id], wrong = {};
+    if (!st || !st.seen) return null;
+    Object.entries(st.wrong).forEach(([k, n]) => { const key = k.startsWith('t:') ? k.slice(0, 42) : LB.wrongKey(q, +k); wrong[key] = (wrong[key] || 0) + n; });
+    return { ...LB.srcOf(G.setId, q), seen: st.seen, right: st.right, wrong };
+  }).filter(Boolean);
+  if (!entries.length) return;
+  const cls = ui.classes.find(c => c.id === G.classId);
+  try { const n = await LB.saveToClass(sb, G.classId, entries); G.classSaved = { n, name: cls ? cls.name : 'the class' }; }
+  catch (e) { console.error(e); G.classSaved = { err: true, name: cls ? cls.name : 'the class' }; }
+  persist(true); if (G.phase === 'ended') render();
 }
 function kick(pid) {
   const p = G.pupils[pid]; if (!p) return;
@@ -448,7 +475,7 @@ function clsReveal() {
   c.counts = q.answers.map(() => 0);
   Object.values(G.pupils).forEach(p => {
     const a = c.answers[p.pid];
-    if (!a) { p.lostStreak = p.streak; p.streak = 0; p.clsLast = { none: true }; return; }
+    if (!a) { p.lostStreak = p.streak; p.streak = 0; p.clsLast = { none: true, why: LB.whyFor(q, null, true) || undefined }; return; }
     c.counts[a.shown]++;
     const right = a.choice === q.correct, st = G.qstats[q.id];
     p.log.push({ qid: q.id, choice: a.choice, right, at: a.at }); p.answered++; st.seen++;
@@ -462,7 +489,7 @@ function clsReveal() {
       p.lostStreak = p.streak; p.streak = 0; st.wrong[a.choice] = (st.wrong[a.choice] || 0) + 1;
       if (G.settings.mode === 'winlose') { gain = -Math.min(a.bet, p.score); p.score += gain; }
     }
-    p.clsLast = { right, gain, shown: a.shown, bet: a.bet };
+    p.clsLast = { right, gain, shown: a.shown, bet: a.bet, why: LB.whyFor(q, a.choice, right) || undefined };
   });
   broadcastState(); persist(); render();
 }
@@ -489,6 +516,7 @@ function clsBoardHTML() {
     ${reveal ? '' : `<div class="cls-timer"><div class="cls-bar" id="cls-bar"></div><b id="cls-time">${Math.ceil(Math.max(0, clsLeft(null)) / 1000)}</b></div>`}
     <div class="cls-q">${LB.qHTML(q)}</div>
     <div class="answers cls-ans ${LB.hasImgAnswers(q) ? 'pics' : ''}">${c.perm.map((orig, j) => `<div class="ans a${j} ${reveal ? (j === correct ? 'right' : 'dim') : ''}"><span class="key">${THEME.keyLabel(j)}</span><span>${LB.ansHTML(q.answers[orig])}</span>${reveal ? `<span class="cls-tally" style="--w:${Math.round(100 * c.counts[j] / max)}%"><i></i><b>${c.counts[j]}</b></span>` : ''}</div>`).join('')}</div>
+    ${reveal && q.why ? `<p class="why board-why">${esc(q.why)}</p>` : ''}
     ${reveal ? `<div class="cls-leaders"><h2 class="side-h">Top ${top.length}</h2><ol>${top.map(p => `<li><span>${esc(p.name)}</span><b>${p.score.toLocaleString('en-GB')}</b></li>`).join('')}</ol></div>` : ''}
   </section>`;
 }
@@ -570,7 +598,7 @@ function reviewFor(p) {
   // Each question the pupil got wrong at least once: their latest wrong answer and the right one
   const seen = new Map();
   (p.log || []).forEach(e => { if (!e.right) seen.set(e.qid, e.choice); });
-  return [...seen].slice(-30).map(([qid, choice]) => { const q = qById(qid); return q ? { q: LB.qText(q), yours: LB.ansText(LB.said(q, choice)), answer: LB.ansText(q.answers[q.correct]) } : null; }).filter(Boolean);
+  return [...seen].slice(-30).map(([qid, choice]) => { const q = qById(qid); return q ? { q: LB.qText(q), yours: LB.ansText(LB.said(q, choice)), answer: LB.ansText(q.answers[q.correct]), why: LB.whyFor(q, choice, false) || undefined } : null; }).filter(Boolean);
 }
 function finalFor(p) {
   const list = ranked();
@@ -582,7 +610,7 @@ async function reviseFromGame() {
   const qs = questionRows().filter(r => r.st.seen && r.st.right < r.st.seen).sort((a, b) => (b.st.seen - b.st.right) - (a.st.seen - a.st.right)).map(r => r.q);
   if (!qs.length) { G.revised = { n: 0 }; return render(); }
   try {
-    const { asg } = await LB.makeRevision(sb, { title: 'Revision: ' + G.title, subject: G.subject, questions: qs });
+    const { asg } = await LB.makeRevision(sb, { title: 'Revision: ' + G.title, subject: G.subject, questions: qs.map(q => ({ ...q, setId: G.setId })), classId: G.classId || undefined });
     G.revised = { n: qs.length, code: asg.code }; persist();
   } catch (e) { console.error(e); G.revised = { err: true }; }
   render();
@@ -810,9 +838,10 @@ function updateRace() {
 /* Guided tours for the host screen (the ? button) */
 const HOST_TOURS = {
   setup: () => [
-    { sel: '.modes', title: 'Choose the game', text: `${THEME.modes().classic}: points for every right answer, more for a streak, and a race on the board. ${THEME.modes().fishing}: right answers bring up ${THEME.treasure(G.subject) ? 'treasures' : 'fish'}, rarer with a streak. Tower defence: each boy defends his own map, and right answers build towers and keep them firing. Gameshow quiz and Win or lose: you set the pace, one question at a time for the whole class.` },
+    { sel: '.modes', title: 'Choose the game', ev: 'games', text: `${THEME.modes().classic}: points for every right answer, more for a streak, and a race on the board. ${THEME.modes().fishing}: right answers bring up ${THEME.treasure(G.subject) ? 'treasures' : 'fish'}, rarer with a streak. Tower defence: each boy defends his own map, and right answers build towers and keep them firing. Gameshow quiz and Win or lose: you set the pace, one question at a time for the whole class.` },
+    { sel: '.class-pick', title: 'Class', ev: 'spacing', text: 'Choose the class you are teaching. When the game ends, the class’s totals for each question join its review schedule, so the ones it gets wrong come back on the right days. No pupil names are saved.' },
     { sel: '#minutes', title: 'How long', text: 'The questions are shuffled for each pupil and repeat until the time is up. Until I end it leaves the game running until you press End game.' },
-    { sel: '#teams', title: 'Teams', text: 'Two to four teams. Boys join the smallest team as they arrive, and you can shuffle the teams in the lobby. Team totals add up each boy’s points. There is no shop and nothing to buy.' },
+    { sel: '#teams', title: 'Teams', ev: 'games', text: 'Two to four teams. Boys join the smallest team as they arrive, and you can shuffle the teams in the lobby. Team totals add up each boy’s points. There is no shop and nothing to buy.' },
     { sel: '#rankby', title: 'Ranking', text: 'Points, correct answers, or accuracy. Accuracy only ranks boys who have answered at least ten, so one lucky answer can’t win.' },
     { sel: '[data-act="open"]', title: 'Open the lobby', text: 'Shows the address, the game code and a QR code for the board. Music plays from this laptop only.' }
   ],
@@ -823,17 +852,18 @@ const HOST_TOURS = {
     { sel: '[data-act="start"]', title: 'Start', text: 'Starts the game on every screen at once.' }
   ],
   playing: () => [
-    { sel: '#siege', title: 'Tower defence on the board', text: classSiege() ? 'The class’s map. Every right answer from any pupil earns coins and keeps the towers firing. Auto-build spends the coins for you; switch it off to drag towers on yourself.' : 'A card for every boy: his walls, the wave he has reached and his towers. A card flashes red when his walls fall and green when he reaches a new wave.' },
-    { sel: '#race', title: 'The race', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
+    { sel: '#siege', title: 'Tower defence on the board', ev: 'difficulty', text: classSiege() ? 'The class’s map. Every right answer from any pupil earns coins and keeps the towers firing. Auto-build spends the coins for you; switch it off to drag towers on yourself.' : 'A card for every boy: his walls, the wave he has reached and his towers. A card flashes red when his walls fall and green when he reaches a new wave.' },
+    { sel: '#race', title: 'The race', ev: 'rewards', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
     { sel: '[data-act="present"]', title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
-    { sel: '#board', title: 'Leaderboard', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
-    { sel: '#stats', title: 'Trickiest questions', text: 'The questions the class finds hardest, with the most common wrong answer. Useful for stopping the game and teaching that point.' },
+    { sel: '#board', title: 'Leaderboard', ev: 'formative', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
+    { sel: '#stats', title: 'Trickiest questions', ev: 'formative', text: 'The questions the class finds hardest, with the most common wrong answer. Useful for stopping the game and teaching that point.' },
     { sel: '[data-act="pause"], [data-act="resume-game"]', title: 'Pause and end', text: 'Pause freezes every pupil’s screen so you have their attention. End game shows the podium and the results to download.' }
   ],
   ended: () => [
     { sel: '.podium', title: 'Results', text: 'The podium, then every pupil. Click a name for his answers.' },
-    { sel: '[data-act="weak-open"]', title: 'Weakness sheets', text: 'A printable page for each boy, with his name and the questions he got wrong, in the subject’s look. Print it, or choose Save as PDF for a file.' },
-    { sel: '[data-act="download"]', title: 'Download', text: 'The spreadsheet has a sheet by pupil and question, ready to load into another program to target each boy’s weak spots. The CSV holds the same rows.' }
+    { sel: '[data-act="weak-open"]', title: 'Weakness sheets', ev: 'repeat', text: 'A printable page for each boy, with his name and the questions he got wrong, in the subject’s look. Print it, or choose Save as PDF for a file.' },
+    { sel: '[data-act="revise"]', title: 'Revision homework', ev: 'repeat', text: 'Makes a new set of every question the class got wrong, most-missed first, with a homework code due in a week.' },
+    { sel: '[data-act="download"]', title: 'Download', ev: 'formative', text: 'The spreadsheet has a sheet by pupil and question, ready to load into another program to target each boy’s weak spots. The CSV holds the same rows.' }
   ]
 };
 const tourKey = () => (G.phase === 'playing' ? 'playing' : G.phase === 'lobby' ? 'lobby' : G.phase === 'ended' ? 'ended' : 'setup');
@@ -861,6 +891,8 @@ function fishingRulesHTML() {
 }
 function readSetup() {
   if (G.settings.style !== 'tower') G.settings.style = 'quiz';
+  const gc = document.getElementById('g-class');
+  if (gc) { G.classId = gc.value; try { localStorage.setItem(cfg.storagePrefix + '.class.' + setId, gc.value); } catch (e) {} }
   const m = document.getElementById('minutes'), r = document.getElementById('rankby');
   if (m) G.settings.minutes = +m.value;
   if (r) G.settings.rankBy = r.value;
@@ -878,6 +910,8 @@ function setupHTML() {
       <span class="qlabel">Host a live game</span>
       <h1 style="font-size:clamp(30px,5vw,48px)">${esc(G.title)}</h1>
       <p class="hint" style="margin:0">${G.questions.length} ${G.questions.length === 1 ? 'question' : 'questions'}, shuffled for each pupil and repeated until time is up.</p>
+      ${ui.classes && ui.classes.length ? `<label class="class-pick">Class <select id="g-class"><option value="">None: don’t save to a class</option>${ui.classes.map(c => `<option value="${c.id}" ${c.id === G.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <span class="hint">At the end, the class’s totals for each question go into its review schedule. No pupil names are saved.</span></label>` : ''}
       <div class="modes" role="radiogroup" aria-label="Game mode">
         <button class="mode ${G.settings.mode === 'classic' && !towerOn() ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'classic' && !towerOn()}" data-act="mode" data-mode="classic"><b>${esc(THEME.modes().classic)}</b><span>Points for every right answer, boosted by streaks.</span></button>
         <button class="mode fishing ${fishing() ? 'on' : ''}" role="radio" aria-checked="${fishing()}" data-act="mode" data-mode="fishing"><b>${esc(THEME.modes().fishing)}</b><span>${THEME.treasure(G.subject) ? 'Right answers bring up treasures. Streaks bring rarer, more valuable ones.' : 'Right answers catch fish. Streaks bring rarer, heavier fish.'}</span></button>
@@ -1037,6 +1071,7 @@ function endedHTML() {
     <div class="toolbar"><a class="btn ghost small" href="teacher.html">← Library</a><span class="sp"></span>${LB.mark}</div>
     <div class="main-head"><div><span class="qlabel">Game over · ${esc(G.title)}</span><h1 style="font-size:clamp(32px,5vw,52px)">Results</h1></div>
       <div class="head-acts"><button class="btn primary" data-act="download">⇩ Download results</button><button class="btn" data-act="weak-open" title="A printable page for each pupil with the questions he got wrong">🖨 Weakness sheets</button><button class="btn" data-act="download-csv" title="One row per pupil per question, for importing into another program">⇩ Pupil weaknesses (CSV)</button><button class="btn" data-act="revise" ${G.revised && !G.revised.err ? 'disabled' : ''} title="A new set of every question the class got wrong, most-missed first, with its own homework code">📝 Revision homework from mistakes</button><button class="btn" data-act="again">Play again</button></div></div>
+    ${G.classSaved ? `<div class="${G.classSaved.err ? 'note-bad' : 'note-ok'}" style="padding:12px 16px;border-radius:var(--r)">${G.classSaved.err ? `Couldn’t save to ${esc(G.classSaved.name)}’s review schedule. Check your connection, then click <button class="btn small" data-act="class-retry">Try again</button>` : `Saved to ${esc(G.classSaved.name)}’s review schedule: ${G.classSaved.n} question${G.classSaved.n === 1 ? '' : 's'}. Each comes back when it is due.`}</div>` : ''}
     ${G.revised ? `<div class="note-ok" style="padding:12px 16px;border-radius:var(--r)">${G.revised.err ? 'Couldn’t make the revision homework. Check your connection and try again.' : G.revised.n ? `Revision homework made: ${G.revised.n} question${G.revised.n === 1 ? '' : 's'}, code <b>${esc(G.revised.code)}</b>, due in a week. Pupils go to ${esc(JOIN_URL)} and type the code. The new set and its results are in your <a href="teacher.html">library</a>.` : 'Nobody got a question wrong, so there is nothing to revise.'}</div>` : ''}
     ${G.settings.teams ? `<h2 class="side-h">Teams</h2>${teamsBarHTML()}<h2 class="side-h" style="margin-top:18px">Pupils</h2>` : ''}
     ${podium.length ? `<div class="podium">${podium.map((p, i) => `<div class="pod pod${i + 1}"><span class="pod-rank">${i + 1}</span><span class="pod-name">${esc(p.name)}</span><span class="pod-score">${G.settings.rankBy === 'points' ? (fishing() ? LB.fmtCatch(p.kg) : p.score.toLocaleString('en-GB') + ' pts') : G.settings.rankBy === 'correct' ? p.correct + ' correct' : Math.round(100 * acc(p)) + '%'}</span></div>`).join('')}</div>` : ''}
@@ -1202,6 +1237,7 @@ app.addEventListener('click', async e => {
     case 'ask-end': ui.confirmEnd = true; render(); break;
     case 'pause': setPaused(true); break;
     case 'revise': reviseFromGame(); break;
+    case 'class-retry': G.classSaved = null; saveClass(); break;
     case 'help': LB.tour.start(HOST_TOURS[tourKey()]()); break;
     case 'present': setPresent(true); break;
     case 'resume-game': setPaused(false); break;

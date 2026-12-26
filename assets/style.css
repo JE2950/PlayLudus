@@ -685,7 +685,7 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 .tour.on{display:block}
 .tour-spot{position:fixed;border-radius:16px;border:2px solid #c2a463;box-shadow:0 0 0 9999px rgba(5,14,28,.74);transition:top .2s,left .2s,width .2s,height .2s;pointer-events:none}
 .tour-spot.hide{display:none}
-.tour-card{position:fixed;width:min(360px,86vw);background:#fbfaf7;color:#0b2140;border-radius:16px;padding:18px 20px 16px;box-shadow:0 22px 55px rgba(0,0,0,.45);transition:top .2s,left .2s;font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
+.tour-card{position:fixed;width:min(400px,88vw);max-height:92vh;overflow:auto;background:#fbfaf7;color:#0b2140;border-radius:16px;padding:18px 20px 16px;box-shadow:0 22px 55px rgba(0,0,0,.45);transition:top .2s,left .2s;font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
 .tour-step{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#6b7c93;font-weight:700}
 .tour-card h4{font-family:var(--display);font-size:20px;font-weight:700;margin:6px 0 8px;line-height:1.2}
 .tour-text{font-size:14.5px;line-height:1.5;color:#33415a;margin:0}
@@ -999,3 +999,64 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .td-top b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
 .td-top i{font-style:normal;font-family:var(--mono);float:right;margin-left:12px;opacity:.85}
 .td-top-end{margin:14px 0}.td-top-end ol{margin:6px 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}.td-top-end span{color:var(--muted)}
+
+/* ---------- Explanations and classes ---------- */
+.note-bad{background:var(--bad-soft);margin-bottom:16px}
+.why{display:block;margin-top:8px;padding:10px 14px;border-left:4px solid var(--accent, #4a2c8f);background:var(--surface);border-radius:8px;color:var(--ink);font-size:15px;line-height:1.45;text-align:left;max-width:60ch}
+.verdict .why{margin-top:10px}
+.arc-msg .why{font-size:14px;margin-top:6px;max-width:44ch}
+.board-why{font-size:clamp(18px,2.2vw,26px);margin:16px auto 0;max-width:70ch}
+.class-pick{display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 4px;font-weight:700}
+.class-pick select{min-width:260px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font:inherit;font-weight:600;background:var(--surface)}
+.class-pick .hint{font-weight:400;max-width:52ch;text-align:center}
+.q-why{border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+.q-why summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--ink);list-style:revert}
+.q-why summary .hint{font-weight:400;margin-left:6px}
+.q-why textarea{width:100%;margin-top:8px}
+.why-row{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;margin-top:8px}
+.why-ins{display:grid;grid-template-columns:1fr 170px;gap:6px}
+.why-ins input{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:var(--surface)}
+@media (max-width:700px){.why-ins{grid-template-columns:1fr}}
+.class-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.class-card{display:flex;flex-direction:column;gap:6px;text-align:left;padding:18px 20px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);cursor:pointer;font:inherit;color:var(--ink);box-shadow:0 2px 0 var(--line)}
+.class-card b{font-size:20px;font-family:var(--display, inherit)}
+.class-card span{color:var(--muted);font-size:14px}
+.class-card:hover{border-color:var(--accent, #4a2c8f)}
+.class-card.archived{opacity:.6}
+.class-due{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 24px;margin:8px 0 20px}
+.class-due h2{font-size:24px;margin:0 0 4px}
+.class-due .hint{margin:0 0 12px;max-width:56ch}
+.week{display:flex;gap:6px}
+.week .day{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;padding:8px 6px;border-radius:10px;background:var(--bg, #f6f3ee);color:var(--muted);font-size:12px}
+.week .day b{font-size:18px;color:var(--ink)}
+.week .day.on{background:var(--accent-soft, #ece6f7)}
+.class-sets{margin-bottom:16px;flex-wrap:wrap}
+.class-boxes,.class-mis,.class-wrong{margin-bottom:24px}
+.box-bar{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--line);margin:8px 0}
+.box-bar i,.box-key i{display:block}
+.b1{background:#d93a3a}.b2{background:#ee8a2a}.b3{background:#f2b632}.b4{background:#8cc152}.b5{background:#1f9a5a}
+.box-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+.box-key span{display:inline-flex;align-items:center;gap:6px}
+.box-key i{width:12px;height:12px;border-radius:3px}
+.box-key small{color:var(--muted)}
+.mis-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mis-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--bad-soft);color:var(--ink);font-size:14px;font-weight:600}
+.mis-chip.small{font-size:12px;padding:2px 8px}
+.wrong-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
+.wrong-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 18px}
+.wrong-list .rq .qtext{font-weight:700;font-size:17px}
+.wrong-list .rq .q-img{max-height:90px}
+.picks{display:flex;flex-direction:column;gap:6px}
+.pick-row{display:grid;grid-template-columns:minmax(80px,1fr) 2fr 32px 120px;gap:8px;align-items:center;font-size:14px}
+.pick-row .pa .ans-img{max-height:36px}
+.pick-row>b{text-align:right}
+.pbar{height:12px;border-radius:999px;background:var(--line);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--bad)}
+.pick-row.ok .pbar i{background:var(--good)}
+.pick-row.ok .pa{font-weight:700;color:var(--good)}
+@media (max-width:760px){.wrong-list li{grid-template-columns:1fr}}
+.tour-ev{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f3effa;border-left:4px solid #4a2c8f}
+.tour-ev[hidden]{display:none}
+.tour-ev b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#4a2c8f;margin-bottom:4px}
+.tour-why{font-size:13.5px;line-height:1.45;color:#33415a;margin:0 0 6px}
+.tour-ref{display:block;font-size:12px;line-height:1.4;color:#5a4a86;text-decoration:underline;text-underline-offset:2px}
