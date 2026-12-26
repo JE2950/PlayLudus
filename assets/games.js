@@ -588,21 +588,22 @@
     const PATH = T.path || TD.PATH, PADS = T.pads || TD.PADS, MW = 1000, MH = T.path ? 667 : TD.H;
     el.innerHTML = `<div class="arc arc-tower td-${th}">
       <div class="td-hud"><span class="td-coins" title="Coins: earn them with right answers">🪙 <b>0</b></span><span class="td-lives" title="Lives">❤️ <b>0</b></span><span class="td-wave">Wave <b>1</b></span>
-        <button class="td-mute" type="button" aria-pressed="false" title="Music on or off">♪</button>
+        <button class="td-mute" type="button" aria-pressed="false" title="Music on or off">♪</button>${opts.board ? '<button class="td-auto on" type="button" aria-pressed="true" title="Spend the class’s coins automatically">Auto-build: on</button>' : ''}
         <span class="td-power" title="Power: each right answer keeps your towers firing for ${TD.POWER_PER} more seconds"><span class="td-pbar"><i></i></span><b>0s</b></span></div>
       <div class="td-main">
-        <div class="arc-field td-field"><canvas></canvas><div class="td-menu" hidden></div><div class="arc-msg" aria-live="assertive"></div><div class="td-banner" aria-live="polite"></div></div>
+        <div class="arc-field td-field"><canvas></canvas><div class="td-menu" hidden></div><div class="arc-msg" aria-live="assertive"></div><div class="td-banner" aria-live="polite"></div>${opts.board ? '<ol class="td-feed" aria-live="polite"></ol>' : ''}</div>
         <aside class="td-side" aria-label="Towers and powers">
           <div class="td-tabs" role="tablist"><button role="tab" class="on" data-tab="towers">Towers</button><button role="tab" data-tab="powers">Powers</button></div>
           <div class="td-list"></div>
         </aside>
       </div>
-      <div class="td-qa"><div class="arc-q" aria-live="polite"></div><div class="answers td-ans"></div></div>
-      <p class="arc-help hint">Each right answer earns ${TD.COINS} coins and powers your towers for ${TD.POWER_PER} seconds. Drag a tower onto a stone base (or tap a tower, then a base). Tap a tower on the map to level it up. Keys 1 to 4 answer.</p></div>`;
+      ${opts.board ? '' : '<div class="td-qa"><div class="arc-q" aria-live="polite"></div><div class="answers td-ans"></div></div>'}
+      <p class="arc-help hint" ${opts.board ? 'hidden' : ''}>Each right answer earns ${TD.COINS} coins and powers your towers for ${TD.POWER_PER} seconds. Drag a tower onto a stone base (or tap a tower, then a base). Tap a tower on the map to level it up. Keys 1 to 4 answer.</p></div>`;
     const root = el.firstElementChild, field = root.querySelector('.td-field'), cv = field.querySelector('canvas'), ctx = cv.getContext('2d');
     const menu = field.querySelector('.td-menu'), msg = field.querySelector('.arc-msg'), banner = field.querySelector('.td-banner');
     const side = root.querySelector('.td-side'), list = root.querySelector('.td-list'), main = root.querySelector('.td-main');
-    const qEl = root.querySelector('.arc-q'), ansEl = root.querySelector('.td-ans');
+    const qEl = root.querySelector('.arc-q') || document.createElement('div'), ansEl = root.querySelector('.td-ans') || document.createElement('div');
+    if (opts.board) root.classList.add('td-board');
     const hudC = root.querySelector('.td-coins b'), hudL = root.querySelector('.td-lives b'), hudW = root.querySelector('.td-wave b'), hudP = root.querySelector('.td-power b'), pbar = root.querySelector('.td-pbar i');
     let W = 0, H = 0, k = 1, dpr = 1, raf = 0, last = 0, paused = false, dead = false, msgT = 0, bannerT = 0, tab = 'towers';
     /* Music: the subject's game track, the same one live games play. Each device remembers mute. */
@@ -633,8 +634,8 @@
       const wide = root.clientWidth >= 720;
       main.classList.toggle('stack', !wide);
       const full = wide ? root.clientWidth - side.offsetWidth - 10 : root.clientWidth;
-      const top = field.getBoundingClientRect().top + window.scrollY, below = root.querySelector('.td-qa').offsetHeight + 60 + (wide ? 0 : side.offsetHeight);
-      const avail = Math.max(window.innerHeight * 0.45, window.innerHeight - Math.min(top, window.innerHeight * 0.4) - below);
+      const qa = root.querySelector('.td-qa'), top = field.getBoundingClientRect().top + window.scrollY, below = (qa ? qa.offsetHeight + 60 : opts.board ? 30 : 60) + (wide ? 0 : side.offsetHeight);
+      const avail = opts.board ? (opts.full ? window.innerHeight - 90 : window.innerHeight * 0.55) : Math.max(window.innerHeight * 0.45, window.innerHeight - Math.min(top, window.innerHeight * 0.4) - below);
       H = Math.round(Math.max(200, Math.min(full * MH / MW, avail)));
       // The field takes the map's own shape, so there are no empty bands at the sides
       W = Math.round(Math.min(full, H * MW / MH));
@@ -895,7 +896,7 @@
     function frame(t) {
       if (dead) return;
       const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
-      if (!paused) step(dt);
+      if (!paused) { step(dt); autoBuild(dt); }
       draw(); hud();
       raf = requestAnimationFrame(frame);
     }
@@ -996,6 +997,26 @@
       openMenu(i);
     });
 
+    /* The class's map on the board: every right answer from any pupil earns coins and power */
+    const feed = root.querySelector('.td-feed'), autoBtn = root.querySelector('.td-auto');
+    let auto = true, autoT = 0;
+    if (autoBtn) autoBtn.addEventListener('click', () => { auto = !auto; autoBtn.classList.toggle('on', auto); autoBtn.setAttribute('aria-pressed', String(auto)); autoBtn.textContent = 'Auto-build: ' + (auto ? 'on' : 'off'); });
+    function classAnswer(right, name) {
+      if (!right) return;
+      S.coins += 10; S.power = Math.min(TD.POWER_MAX, S.power + 1.5);
+      if (feed && name) { const li = document.createElement('li'); li.textContent = `✓ ${name}`; feed.prepend(li); while (feed.children.length > 5) feed.lastChild.remove(); setTimeout(() => li.classList.add('go'), 1400); setTimeout(() => li.remove(), 2200); }
+    }
+    // Auto-build: spends the class's coins every few seconds, building first and then levelling the weakest tower
+    function autoBuild(dt) {
+      if (!opts.board || !auto) return;
+      autoT -= dt; if (autoT > 0) return; autoT = 2.5;
+      const empty = S.towers.map((t, i) => (t ? -1 : i)).filter(i => i >= 0), count = S.towers.filter(Boolean).length;
+      const want = [0, 1, 0, 2, 3, 0, 1, 4, 3, 1][count % 10];
+      if (empty.length && S.coins >= TD.TOWERS[want].cost) { build(want, empty[Math.floor(Math.random() * empty.length)]); return; }
+      const low = S.towers.map((t, i) => [t, i]).filter(([t]) => t && t.level < TD.MAXLV).sort((a, b) => a[0].level - b[0].level)[0];
+      if (low && (!empty.length || low[0].level < 4) && S.coins >= upCost(low[0])) { S.coins -= upCost(low[0]); low[0].level++; if (low[0].level === 6 || low[0].level === 11) shout(`${T.towers[low[0].type]}: new look!`, 1500); }
+    }
+
     /* Questions: always on screen under the map */
     function pick(j) {
       if (S.waiting || paused || !S.q) return;
@@ -1014,7 +1035,7 @@
     document.addEventListener('keydown', onKey);
     const ro = new ResizeObserver(() => { size(); if (!menu.hidden) openMenu(+menu.dataset.pad); }); ro.observe(root);
     drawSide(); size(); hud(); raf = requestAnimationFrame(frame); tune();
-    shout(W < 560 ? `Defend ${T.name}!` : `Defend ${T.name}! Answer questions to power your towers`, 2600);
+    shout(opts.board ? `Defend ${T.name} together! Every right answer powers the towers` : W < 560 ? `Defend ${T.name}!` : `Defend ${T.name}! Answer questions to power your towers`, 2600);
 
     return {
       question(q) {
@@ -1040,6 +1061,8 @@
       },
       pause(on) { paused = !!on; tune(); },
       destroy() { dead = true; song.pause(); song.removeAttribute('src'); if (ghost) ghost.remove(); document.removeEventListener('pointerdown', kick); document.removeEventListener('keydown', kick); cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(msgT); clearTimeout(bannerT); document.removeEventListener('keydown', onKey); el.innerHTML = ''; },
+      classAnswer,
+      setFull(on) { opts.full = !!on; size(); },
       summary() { const ts = S.towers.filter(Boolean); return { w: Math.max(1, S.wave), l: S.lives, t: ts.length, v: ts.reduce((n, t) => n + t.level, 0), f: S.fell }; },
       _state: S,
       _pad(i) { const r = cv.getBoundingClientRect(), p = toScreen(PADS[i][0], PADS[i][1] - 30); return [r.left + p.x, r.top + p.y]; },

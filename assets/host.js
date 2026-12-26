@@ -116,8 +116,9 @@ function newPupil(name, pub, chan) {
   return { pid, pub, chan, name, runner: RUNNER.deal(G.subject, G.runnerBag || (G.runnerBag = [])), score: 0, kg: 0, catches: 0, biggest: null, streak: 0, best: 0, answered: 0, correct: 0, deck: [], last: null, cur: null, perm: null, log: [], seq: 0, lockUntil: 0, lastActive: Date.now(), lastResult: null, joinedAt: Date.now() };
 }
 const towerOn = () => G && G.settings.style === 'tower' && G.settings.mode === 'classic';
+const classSiege = () => towerOn() && G.settings.towerMode === 'class';
 const wordStyle = () => window.GAMES && GAMES.isWord(G.settings.style);
-const playStyle = () => (wordStyle() && !playable().length ? 'quiz' : G.settings.style || 'quiz');   // a word game needs written answers
+const playStyle = () => (classSiege() ? 'quiz' : wordStyle() && !playable().length ? 'quiz' : G.settings.style || 'quiz');   // a word game needs written answers
 const playable = () => wordStyle() ? G.questions.filter(q => LB.wordAnswer(q.answers[q.correct])) : G.questions;
 const boardStyle = () => window.GAMES && GAMES.isBoard(G.settings.style);
 /* Matching games deal a board of up to six questions at once; the pupil pairs each with its answer */
@@ -281,7 +282,7 @@ function mark(p, q, right, choice, extra) {
   raceStep(p, right);
   persist(); liveRender();
 }
-function raceStep(p, right) { if (!fishing() && race) { updateRace(); const rid = G.settings.teams && p.team != null ? 'team' + p.team : p.pid; if (right) race.boost(rid); else race.trip(rid); } }
+function raceStep(p, right) { if (classSiege() && siegeGame) siegeGame.classAnswer(right, p.name); if (!fishing() && race) { updateRace(); const rid = G.settings.teams && p.team != null ? 'team' + p.team : p.pid; if (right) race.boost(rid); else race.trip(rid); } }
 /* Matching games: the pupil paired question 'item' on his board with answer 'ans'.
    Find the match counts a wrong pair as a wrong answer; in Matching pairs (a memory game) a wrong pair only turns the cards back. */
 function onMatch(pid, m) {
@@ -724,6 +725,29 @@ function liveRender() {
 }
 const rankLabels = () => ({ points: fishing() ? LB.catchLabel(G.subject) : 'Points', correct: 'Correct answers', accuracy: `Accuracy (${LB.MIN_FOR_ACCURACY}+ answers)` });
 
+/* Tower defence on the board: a card for each boy's defences, or one map the whole class defends */
+let siegeGame = null;
+function updateSiege() {
+  const show = G.phase === 'playing';
+  let box = document.getElementById('siege');
+  if (!show) { if (siegeGame) { siegeGame.destroy(); siegeGame = null; } if (box) box.remove(); if (presenting) { presenting = false; document.body.classList.remove('presenting'); } return; }
+  if (!box) { box = document.createElement('div'); box.id = 'siege'; box.className = 'race siege'; document.body.insertBefore(box, app); }
+  box.classList.toggle('siege-class', classSiege());
+  if (classSiege()) {
+    if (!siegeGame) { box.innerHTML = '<div class="siege-game"></div>'; siegeGame = GAMES.mount(box.firstElementChild, 'tower', { board: true, music: false, onPick() {} }); }
+    siegeGame.pause(!!G.paused); siegeGame.setFull(presenting);
+  } else {
+    const ps = Object.values(G.pupils).sort((a, b) => ((b.td && b.td.w) || 0) - ((a.td && a.td.w) || 0) || ((b.td && b.td.l) || 0) - ((a.td && a.td.l) || 0) || a.name.localeCompare(b.name));
+    box.innerHTML = `<div class="siege-grid">${ps.map(p => {
+      const d = p.td || { w: 1, l: 15, t: 0, v: 0, f: 0 }, was = p.tdShown || d;
+      const fx = d.f > was.f ? 'fell' : d.w > was.w ? 'up' : '';
+      p.tdShown = d;
+      return `<div class="siege-card ${fx}"><b>${teamChip(p)}${esc(p.name)}</b><div class="siege-walls" title="Lives"><i style="width:${Math.max(0, Math.min(100, 100 * d.l / 15))}%"></i></div><span>Wave <b>${d.w}</b> · ${d.t} tower${d.t === 1 ? '' : 's'}${d.v ? ` · levels ${d.v}` : ''}${d.f ? ` · fell ${d.f}×` : ''}</span></div>`;
+    }).join('') || '<p class="hint">Waiting for the first answers…</p>'}</div>`;
+  }
+  if (presenting && !box.querySelector('.present-exit')) box.insertAdjacentHTML('beforeend', '<button class="present-exit" data-act="present-off" title="Back to the dashboard (Esc)">Back to dashboard</button>');
+}
+
 /* Classic mode: the top pupils race across the top of the projector screen */
 let race = null, presenting = false;
 /* Present mode: the race on its own, filling the screen, for the board */
@@ -737,6 +761,7 @@ function setPresent(on) {
   updateRace();
 }
 function updateRace() {
+  if (towerOn()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateSiege(); }
   const show = G.phase === 'playing' && !fishing() && Object.keys(G.pupils).length > 0;
   let box = document.getElementById('race');
   if (!show) { if (race) { race.stop(); race = null; } if (box) box.hidden = true; if (presenting) { presenting = false; document.body.classList.remove('presenting'); } return; }
@@ -766,6 +791,7 @@ const HOST_TOURS = {
     { sel: '[data-act="start"]', title: 'Start', text: 'Starts the game on every screen at once.' }
   ],
   playing: () => [
+    { sel: '#siege', title: 'Tower defence on the board', text: classSiege() ? 'The class’s map. Every right answer from any pupil earns coins and keeps the towers firing. Auto-build spends the coins for you; switch it off to drag towers on yourself.' : 'A card for every boy: his walls, the wave he has reached and his towers. A card flashes red when his walls fall and green when he reaches a new wave.' },
     { sel: '#race', title: 'The race', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
     { sel: '[data-act="present"]', title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
     { sel: '#board', title: 'Leaderboard', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
@@ -827,6 +853,10 @@ function setupHTML() {
         <button class="mode ${G.settings.mode === 'gameshow' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'gameshow'}" data-act="mode" data-mode="gameshow"><b>Gameshow quiz</b><span>You set the pace. Everyone answers the same question against the clock, with lifelines and bonus rounds.</span></button>
         <button class="mode ${G.settings.mode === 'winlose' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'winlose'}" data-act="mode" data-mode="winlose"><b>Win or lose</b><span>You set the pace. Pupils bet points on each answer: right wins the bet, wrong loses it.</span></button>
       </div>
+      ${towerOn() ? `<div class="modes td-modes" role="radiogroup" aria-label="Tower defence">
+        <button class="mode ${!classSiege() ? 'on' : ''}" role="radio" aria-checked="${!classSiege()}" data-act="tower-mode" data-tm="solo"><b>Each boy’s own map</b><span>Every pupil builds and defends his own map. The board shows every boy’s defences: walls, wave and towers.</span></button>
+        <button class="mode ${classSiege() ? 'on' : ''}" role="radio" aria-checked="${classSiege()}" data-act="tower-mode" data-tm="class"><b>One map for the class</b><span>The map is on the board. Pupils answer on their devices, and every right answer earns coins and power for the class’s towers.</span></button>
+      </div>` : ''}
       <div class="ed-row" style="justify-content:center">
         ${classMode() ? `<div class="field"><label for="cls-count">Questions</label><select id="cls-count">${[5, 10, 15, 20, 30].filter(n => n < G.questions.length).concat([G.questions.length]).map(n => `<option value="${n}" ${(G.settings.clsCount || Math.min(20, G.questions.length)) === n ? 'selected' : ''}>${n === G.questions.length ? `All ${n}` : n}</option>`).join('')}</select></div>`
         : `<div class="field"><label for="minutes">Game length</label><select id="minutes">${[3, 5, 10, 15, 20, 30, 0].map(m => `<option value="${m}" ${G.settings.minutes === m ? 'selected' : ''}>${m ? m + ' minutes' : 'Until I end it'}</option>`).join('')}</select></div>`}
@@ -1079,6 +1109,7 @@ app.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
   const act = t.dataset.act;
   switch (act) {
+    case 'tower-mode': readSetup(); G.settings.towerMode = t.dataset.tm; render(); break;
     case 'mode': readSetup(); if (t.dataset.mode === 'tower') { G.settings.mode = 'classic'; G.settings.style = 'tower'; } else { G.settings.mode = t.dataset.mode; G.settings.style = 'quiz'; } render(); break;
     case 'cls-next': clsNext(); break;
     case 'cls-reveal': clsReveal(); break;

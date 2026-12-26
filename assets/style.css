@@ -944,3 +944,25 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 .td-french .td-side{--td-side:linear-gradient(180deg,#24483c,#16302a);box-shadow:0 4px 0 #0f201b,inset 0 0 0 3px #c9a46a}
 .td-castle .td-side{--td-side:linear-gradient(180deg,#7a5230,#4f3420);box-shadow:0 4px 0 #2e1e12,inset 0 0 0 3px #a8835a}
 .td-main.stack .td-card{touch-action:pan-x}
+/* Tower defence on the board: each boy's defences, or the class's map */
+.siege{background:var(--surface);padding:12px;position:relative}
+.siege-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.siege-card{background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:8px 10px;display:flex;flex-direction:column;gap:5px;transition:background .3s}
+.siege-card > b{font-family:var(--display);font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.siege-card span{font-size:13px;color:var(--muted)}
+.siege-walls{height:10px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.siege-walls i{display:block;height:100%;background:linear-gradient(90deg,#d64545,#f2c94c 45%,#3cb371);background-size:200px 100%;border-radius:999px;transition:width .4s}
+.siege-card.fell{animation:siegeFell 1.2s ease}
+.siege-card.up{animation:siegeUp 1.2s ease}
+@keyframes siegeFell{0%,40%{background:#f8d0cc;border-color:var(--bad)}}
+@keyframes siegeUp{0%,40%{background:#d6f2df;border-color:var(--good)}}
+body.presenting .siege{overflow:auto;padding:24px}
+body.presenting .siege-grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+body.presenting .siege-card > b{font-size:22px}
+.siege-class{padding:8px}
+.td-board .td-field{box-shadow:0 0 0 2px var(--line)}
+.td-auto{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font:inherit;font-weight:700;cursor:pointer;color:var(--muted)}
+.td-auto.on{color:var(--good);border-color:var(--good)}
+.td-feed{position:absolute;left:10px;top:10px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:2}
+.td-feed li{background:rgba(31,154,90,.92);color:#fff;font-weight:800;border-radius:999px;padding:3px 12px;font-size:14px;transition:opacity .6s,transform .6s}
+.td-feed li.go{opacity:0;transform:translateX(-10px)}
