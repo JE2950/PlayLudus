@@ -931,7 +931,7 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 .td-cimg{grid-row:1 / span 2;width:50px;height:50px;background:center/contain no-repeat}
 .td-picon{position:relative}
 .td-picon::after{content:attr(data-icon);position:absolute;inset:0;display:grid;place-items:center;font-size:30px}
-.td-picon[style*="url"]::after{z-index:-1}
+.td-picon[style*="url"]::after{content:none}
 .td-cname{font-weight:800;font-size:13px;line-height:1.15;display:flex;flex-direction:column}
 .td-cname small{font-weight:400;font-size:11px;opacity:.75;margin-top:2px;text-transform:none;letter-spacing:0}
 .td-cost{font-family:var(--mono);font-size:12px;grid-column:2}
