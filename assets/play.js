@@ -162,7 +162,8 @@ function arcMount() {
   if (arc && el.firstElementChild) return;
   if (arc) arc.destroy();
   arc = GAMES.mount(el, S.style, {
-    onPick: j => { if (S.paused || !S.q) return; S.choice = j; const seq = S.q.seq; retry(() => send('answer', { seq, choice: j })); },
+    music: false,
+    onPick: j => { if (S.paused || !S.q) return; S.choice = j; const seq = S.q.seq, td = arc && arc.summary ? arc.summary() : undefined; retry(() => send('answer', { seq, choice: j, td })); },
     onType: text => { if (S.paused || !S.q) return; const seq = S.q.seq; retry(() => send('type', { seq, text })); },
     onLetter: ch => { if (S.paused || !S.q) return; send('letter', { seq: S.q.seq, ch }); },
     onMatch: (item, ans) => { if (S.paused || !S.q) return; const seq = S.q.seq; retry(() => send('match', { seq, item, ans })); }
@@ -310,7 +311,7 @@ function render() {
     if (arc && document.getElementById('arcade')) { updateHud(); return; }
     app.innerHTML = `<div class="wrap play arcade-wrap"><div id="hud-slot">${hud()}</div><div class="stage arcade-stage" id="arcade"></div></div>`;
     document.body.classList.toggle('water', false);
-    if (S.mode === 'classic') RUNNER.show(THEME.current, S.runner); else RUNNER.hide();
+    if (S.mode === 'classic' && S.style !== 'tower') RUNNER.show(THEME.current, S.runner); else RUNNER.hide();
     arc = null; arcMount();
     if (S.q && !S.arcWait) arcRound();
     return;
@@ -392,7 +393,7 @@ function render() {
   app.innerHTML = h;
   document.body.classList.toggle('water', fishing() && ['ready', 'question', 'checking', 'casting', 'feedback', 'timeup'].includes(S.screen));
   // Classic mode: the runner strip sits above the question
-  if (S.mode === 'classic' && [...GAME_SCREENS, 'timeup'].includes(S.screen)) RUNNER.show(THEME.current, S.runner); else RUNNER.hide();
+  if (S.mode === 'classic' && S.style !== 'tower' && [...GAME_SCREENS, 'timeup'].includes(S.screen)) RUNNER.show(THEME.current, S.runner); else RUNNER.hide();
   typeset(app);
   const f = app.querySelector('[data-autofocus]') || (S.screen === 'join' && document.getElementById(S.code ? 'name' : 'code'));
   if (f) f.focus();

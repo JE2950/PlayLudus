@@ -210,7 +210,8 @@ const TOURS = {
     { sel: '.rail', title: 'Your library', text: 'My sets holds everything you have made. Unfiled is anything not yet in a folder. Other teachers’ sets lets you play or copy what colleagues have made. Your own folders sit underneath; + New folder adds one.' },
     { sel: '#search', title: 'Find a set', text: 'Type part of a name or a tag. A subject works too: type Latin, French, Geography or History. In Other teachers’ sets you can also search by teacher.' },
     { sel: '[data-act="new-set"]', title: 'Make a set', text: 'Opens an empty set in the editor. Type questions in, or paste them from Excel or Quizlet. It saves as you go.' },
-    { sel: '.card', title: 'Each set', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
+    { sel: '.card', title: 'Each set', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own, choosing from games such as Tower defence, Maze chase and Hangman while the code is open. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
+    { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Games', text: 'Le Petit Bistro and Officina Scribarum: the French restaurant game and the Latin scribes’ workshop, each with solo play, tutorials and class games.' },
     { sel: '[data-act="assignments"]', title: 'Assignments', text: 'Every code you have handed out, with each pupil’s plays, scores and the questions they keep getting wrong. Open a folder and use Share for revision to give pupils a choice of sets.' },
     { sel: '[data-act="help"]', title: 'Help on every page', text: 'Each page has its own short tour. Press this button, or the ? key, whenever you want it again. Arrow keys move through it and Esc closes it.' }
   ],
@@ -223,6 +224,7 @@ const TOURS = {
     { sel: '[data-act="ask-swap"]', title: 'Swap questions and answers', text: 'Turns the whole set round: each right answer becomes the question and the question becomes its answer. Run it again to swap back.' },
     { sel: '[data-act="worksheet"]', title: 'Worksheets', text: 'Prints this set as a match up, crossword, gap fill, word search, anagrams or multiple choice sheet, with the answers on a separate page.' },
     { sel: '.q-prev', title: 'What pupils see', text: 'A preview of the question as it will look on a pupil’s screen, with the right answer marked.' },
+    { sel: '[data-act="tools"][data-tool="class"]', title: 'No devices?', text: 'Class quiz runs the set as a gameshow on the projector: the boys write answers on whiteboards and you click the class’s answer. Wheel and boxes pick questions at random for the class.' },
     { sel: '[data-act="host-link"], [data-act="play"]', title: 'Use it', text: 'Host live game runs it with the class. Play solo lets you try it first.' }
   ],
   worksheet: () => [

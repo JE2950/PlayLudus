@@ -859,7 +859,7 @@ function tutoStart(kind,steps){TUTO={kind,steps,i:-1};document.body.classList.ad
   $("coach").classList.toggle("top",kind==="arcade"&&!$("touch").classList.contains("off"));tutoNext()}
 function tutoNext(){if(!TUTO)return;TUTO.i++;const st=TUTO.steps[TUTO.i];if(!st)return;if(st.enter)st.enter();
   $("coachStep").textContent=`Tutorial · step ${TUTO.i+1} of ${TUTO.steps.length}`;$("coachTxt").innerHTML=st.text;$("coachWarn").hidden=true;
-  $("coachActs").innerHTML=(st.next?`<button class="btn small" data-coach="next">${st.next}</button>`:"")+(st.acts||"")+`<button class="btn ghost small" data-coach="quit">Quitter</button>`}
+  $("coachActs").innerHTML=(st.next?`<button class="btn small" data-coach="next">${st.next}</button>`:"")+(st.acts||"")+`<button class="btn ghost small" data-coach="quit">Quit tutorial</button>`}
 function tutoEnd(){TUTO=null;document.body.classList.remove("tuto");$("coach").hidden=true;document.querySelectorAll(".pulse").forEach(e=>e.classList.remove("pulse"))}
 setInterval(()=>{
   if(!TUTO)return;const st=TUTO.steps[TUTO.i];if(!st)return;

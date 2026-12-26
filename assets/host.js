@@ -58,7 +58,7 @@ async function boot() {
   G = {
     code: null, setId, title: data.title || 'Untitled set', questions,
     subject: THEME.subjectFor(data), kx: null,
-    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games always use answer buttons: the single-player games are for assignments only */, shuffle: true, teams: 0 },
+    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0 },
     paused: false, pausedAt: null,
     biggest: null, frenzyUntil: null, nextFrenzyAt: null,
     phase: 'setup', endAt: null, startedAt: null, endedAt: null,
@@ -115,6 +115,7 @@ function newPupil(name, pub, chan) {
   let pid; do { pid = rid(10); } while (G.pupils[pid]);   // pid is this tab's own label for the pupil; it is never sent anywhere
   return { pid, pub, chan, name, runner: RUNNER.deal(G.subject, G.runnerBag || (G.runnerBag = [])), score: 0, kg: 0, catches: 0, biggest: null, streak: 0, best: 0, answered: 0, correct: 0, deck: [], last: null, cur: null, perm: null, log: [], seq: 0, lockUntil: 0, lastActive: Date.now(), lastResult: null, joinedAt: Date.now() };
 }
+const towerOn = () => G && G.settings.style === 'tower' && G.settings.mode === 'classic';
 const wordStyle = () => window.GAMES && GAMES.isWord(G.settings.style);
 const playStyle = () => (wordStyle() && !playable().length ? 'quiz' : G.settings.style || 'quiz');   // a word game needs written answers
 const playable = () => wordStyle() ? G.questions.filter(q => LB.wordAnswer(q.answers[q.correct])) : G.questions;
@@ -222,6 +223,8 @@ function onAnswer(pid, m) {
   if (!p || !ch) return;
   if (classMode()) return clsAnswer(p, m);
   p.lastActive = Date.now();
+  // Tower defence: each answer carries the pupil's defence (wave, lives, towers), for the board
+  if (m.td && typeof m.td === 'object') p.td = { w: Math.max(0, Math.min(999, m.td.w | 0)), l: Math.max(0, Math.min(99, m.td.l | 0)), t: Math.max(0, Math.min(20, m.td.t | 0)), v: Math.max(0, Math.min(60, m.td.v | 0)), f: Math.max(0, Math.min(999, m.td.f | 0)) };
   if (G.phase !== 'playing' || G.paused) return send(ch, 'state', stateFor(p));
   if (p.lastResult && m.seq === p.lastResult.seq) return send(ch, 'result', p.lastResult); // resend a lost result
   if (m.seq !== p.seq) return send(ch, 'state', stateFor(p));
@@ -750,7 +753,7 @@ function updateRace() {
 /* Guided tours for the host screen (the ? button) */
 const HOST_TOURS = {
   setup: () => [
-    { sel: '.modes', title: 'Choose the game', text: `${THEME.modes().classic}: points for every right answer, more for a streak, and a race on the board. ${THEME.modes().fishing}: right answers bring up ${THEME.treasure(G.subject) ? 'treasures' : 'fish'}, rarer with a streak.` },
+    { sel: '.modes', title: 'Choose the game', text: `${THEME.modes().classic}: points for every right answer, more for a streak, and a race on the board. ${THEME.modes().fishing}: right answers bring up ${THEME.treasure(G.subject) ? 'treasures' : 'fish'}, rarer with a streak. Tower defence: each boy defends his own map, and right answers build towers and keep them firing. Gameshow quiz and Win or lose: you set the pace, one question at a time for the whole class.` },
     { sel: '#minutes', title: 'How long', text: 'The questions are shuffled for each pupil and repeat until the time is up. Until I end it leaves the game running until you press End game.' },
     { sel: '#teams', title: 'Teams', text: 'Two to four teams. Boys join the smallest team as they arrive, and you can shuffle the teams in the lobby. Team totals add up each boy’s points. There is no shop and nothing to buy.' },
     { sel: '#rankby', title: 'Ranking', text: 'Points, correct answers, or accuracy. Accuracy only ranks boys who have answered at least ten, so one lucky answer can’t win.' },
@@ -765,7 +768,7 @@ const HOST_TOURS = {
   playing: () => [
     { sel: '#race', title: 'The race', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
     { sel: '[data-act="present"]', title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
-    { sel: '#board', title: 'Leaderboard', text: 'Click a name to see every answer that boy has given. The cross removes him from the game.' },
+    { sel: '#board', title: 'Leaderboard', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
     { sel: '#stats', title: 'Trickiest questions', text: 'The questions the class finds hardest, with the most common wrong answer. Useful for stopping the game and teaching that point.' },
     { sel: '[data-act="pause"], [data-act="resume-game"]', title: 'Pause and end', text: 'Pause freezes every pupil’s screen so you have their attention. End game shows the podium and the results to download.' }
   ],
@@ -799,7 +802,7 @@ function fishingRulesHTML() {
     <p class="hint" style="margin:0;max-width:60ch">${tr ? `Every right answer brings up a treasure, worth ${esc(tr.unit)}.` : 'Every right answer catches a fish.'} A streak raises the pupil’s lure level (up to 4), which roughly doubles the chance of Rare or better. A wrong answer ${tr ? 'finds nothing' : 'catches nothing'}, resets the streak and pauses the pupil for 2 seconds. About every 3 minutes a 30-second ${esc(THEME.modes().event)} doubles every ${tr ? 'find' : 'catch'}.</p>`;
 }
 function readSetup() {
-  G.settings.style = 'quiz';
+  if (G.settings.style !== 'tower') G.settings.style = 'quiz';
   const m = document.getElementById('minutes'), r = document.getElementById('rankby');
   if (m) G.settings.minutes = +m.value;
   if (r) G.settings.rankBy = r.value;
@@ -818,8 +821,9 @@ function setupHTML() {
       <h1 style="font-size:clamp(30px,5vw,48px)">${esc(G.title)}</h1>
       <p class="hint" style="margin:0">${G.questions.length} ${G.questions.length === 1 ? 'question' : 'questions'}, shuffled for each pupil and repeated until time is up.</p>
       <div class="modes" role="radiogroup" aria-label="Game mode">
-        <button class="mode ${G.settings.mode === 'classic' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'classic'}" data-act="mode" data-mode="classic"><b>${esc(THEME.modes().classic)}</b><span>Points for every right answer, boosted by streaks.</span></button>
+        <button class="mode ${G.settings.mode === 'classic' && !towerOn() ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'classic' && !towerOn()}" data-act="mode" data-mode="classic"><b>${esc(THEME.modes().classic)}</b><span>Points for every right answer, boosted by streaks.</span></button>
         <button class="mode fishing ${fishing() ? 'on' : ''}" role="radio" aria-checked="${fishing()}" data-act="mode" data-mode="fishing"><b>${esc(THEME.modes().fishing)}</b><span>${THEME.treasure(G.subject) ? 'Right answers bring up treasures. Streaks bring rarer, more valuable ones.' : 'Right answers catch fish. Streaks bring rarer, heavier fish.'}</span></button>
+        <button class="mode ${towerOn() ? 'on' : ''}" role="radio" aria-checked="${towerOn()}" data-act="mode" data-mode="tower"><b>Tower defence</b><span>Each pupil defends a map. Right answers build towers and keep them firing.</span></button>
         <button class="mode ${G.settings.mode === 'gameshow' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'gameshow'}" data-act="mode" data-mode="gameshow"><b>Gameshow quiz</b><span>You set the pace. Everyone answers the same question against the clock, with lifelines and bonus rounds.</span></button>
         <button class="mode ${G.settings.mode === 'winlose' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'winlose'}" data-act="mode" data-mode="winlose"><b>Win or lose</b><span>You set the pace. Pupils bet points on each answer: right wins the bet, wrong loses it.</span></button>
       </div>
@@ -879,7 +883,7 @@ function boardRows() {
   if (!list.length) return '<p class="hint" style="padding:12px">No pupils yet.</p>';
   return list.map((p, i) => `<div class="lb-row ${i < 3 ? 'top' + (i + 1) : ''}">
     <span class="lb-rank">${i + 1}</span>
-    <button class="lb-name" data-act="pupil" data-id="${p.pid}" title="See ${esc(p.name)}’s answers">${teamChip(p)}${esc(p.name)}${p.streak >= 3 ? LB.flames(p.streak) : ''}</button>
+    <button class="lb-name" data-act="pupil" data-id="${p.pid}" title="See ${esc(p.name)}’s answers">${teamChip(p)}${esc(p.name)}${p.streak >= 3 ? LB.flames(p.streak) : ''}${towerOn() && p.td ? ` <span class="td-chip" title="Wave reached, towers built, lives left">🏰 W${p.td.w} · ${p.td.t}🗼 · ❤️${p.td.l}</span>` : ''}</button>
     <span class="lb-num ${by === 'points' ? 'key' : ''}">${fmtVal(val(p))}</span>
     <span class="lb-num ${by === 'correct' ? 'key' : ''}">${p.correct}/${p.answered}</span>
     <span class="lb-num ${by === 'accuracy' ? 'key' : ''}">${p.answered ? Math.round(100 * acc(p)) + '%' : '–'}</span>
@@ -1075,7 +1079,7 @@ app.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
   const act = t.dataset.act;
   switch (act) {
-    case 'mode': readSetup(); G.settings.mode = t.dataset.mode; render(); break;
+    case 'mode': readSetup(); if (t.dataset.mode === 'tower') { G.settings.mode = 'classic'; G.settings.style = 'tower'; } else { G.settings.mode = t.dataset.mode; G.settings.style = 'quiz'; } render(); break;
     case 'cls-next': clsNext(); break;
     case 'cls-reveal': clsReveal(); break;
     case 'open': {
