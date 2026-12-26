@@ -72,7 +72,7 @@ async function connect() {
   S.screen = S.screen === 'join' ? 'connecting' : S.screen; render();
   if (ch) { sb.removeChannel(ch); ch = null; }
   ch = await subscribe(LB.pupilChannel(S.code, S.chan), {
-    state: onState, result: onResult, mresult: onMatchResult, letter: r => { if (arc && S.q && r.seq === S.q.seq && arc.letter) { S.q.shape = r.shape; S.q.misses = r.misses; arc.letter(r); } },
+    state: onState, result: onResult, td: onTd, mresult: onMatchResult, letter: r => { if (arc && S.q && r.seq === S.q.seq && arc.letter) { S.q.shape = r.shape; S.q.misses = r.misses; arc.letter(r); } },
     kicked: m => leave(m.cancelled ? 'Your teacher closed the game.' : 'Your teacher has removed you from this game.'),
     replaced: () => leave('You joined this game on another laptop.')
   });
@@ -93,6 +93,7 @@ function leave(msg) {
 
 /* ---------- messages from the teacher's screen ---------- */
 function onState(st) {
+  S.td = st.td || null; buildUI();
   if (S.awaitingState) { S.awaitingState = false; stopRetry(); clearTimeout(waitT); }
   if ((st.subject || null) !== THEME.current) THEME.takeover(st.subject, render);   // the subject's look takes over
   S.subject = st.subject || null;
@@ -131,6 +132,7 @@ function onState(st) {
   render();
 }
 function onResult(r) {
+  if (r.td) { S.td = r.td; buildUI(); }
   if (arcade() && S.screen === 'arcade') return arcResult(r);
   if (!S.q || r.seq !== S.q.seq || S.screen !== 'checking') return;
   stopRetry();
@@ -151,6 +153,47 @@ function onResult(r) {
     const b = document.getElementById('go');
     if (b && S.screen === 'feedback') { b.disabled = false; b.classList.remove('locking'); b.querySelector('.lbl').textContent = 'Next question'; b.focus(); }
   }, r.lockMs);
+}
+
+/* ---------- One map for the class: every 5 right answers earns a build on the board's map ---------- */
+let buildOpen = false, buildPick = null, buildMsg = '';
+function onTd(m) {
+  S.td = m; buildMsg = m.msg || '';
+  if (m.ok) { buildOpen = false; buildPick = null; buildMsg = ''; S.tdDone = Date.now(); setTimeout(buildUI, 2600); }
+  buildUI();
+}
+function buildUI() {
+  let box = document.getElementById('td-build');
+  const on = S.td && ['ready', 'question', 'checking', 'feedback'].includes(S.screen) && window.GAMES && GAMES.tdInfo;
+  if (!on) { if (box) box.remove(); buildOpen = false; return; }
+  if (!box) { box = document.createElement('div'); box.id = 'td-build'; app.after(box); box.addEventListener('click', buildClick); }
+  box.classList.toggle('open', buildOpen);
+  const t = S.td, I = GAMES.tdInfo();
+  const btn = S.tdDone && Date.now() - S.tdDone < 2500 ? '<span class="tdb-btn done">✓ Built! Look at the board.</span>' : t.tokens > 0
+    ? `<button class="tdb-btn ready" data-b="open">🏗️ Build on the class map${t.tokens > 1 ? ` (${t.tokens})` : ''}</button>`
+    : `<span class="tdb-btn">🏗️ Next build in ${t.next} right answer${t.next === 1 ? '' : 's'}</span>`;
+  if (!buildOpen) { box.innerHTML = btn; return; }
+  const slots = t.slots || [];
+  const pads = I.pads.map(([x, y], i) => {
+    const s = slots[i];
+    return `<button class="tdb-pad ${s ? 'has' : 'empty'} ${buildPick && buildPick.pad === i ? 'on' : ''}" data-b="pad" data-i="${i}" style="left:${x / 10}%;top:${100 * y / I.h}%">${s ? `<img src="${esc(I.art(s[0], s[1]))}" alt=""><i>${s[1]}</i>` : '+'}</button>`;
+  }).join('');
+  let pick = '<p class="hint">Tap an empty base to build, or a tower to level it up.</p>';
+  if (buildPick && !slots[buildPick.pad]) pick = `<div class="tdb-types">${I.towers.map((n, j) => `<button data-b="type" data-t="${j}"><img src="${esc(I.art(j, 1))}" alt=""><b>${esc(n)}</b><small>${esc(I.about[j])}</small></button>`).join('')}</div>`;
+  else if (buildPick && slots[buildPick.pad]) { const s = slots[buildPick.pad]; pick = s[1] >= I.max ? '<p class="hint">That tower is at the top level. Pick another.</p>' : `<button class="btn primary" data-b="up">Level up ${esc(I.towers[s[0]])} to level ${s[1] + 1}</button>`; }
+  box.innerHTML = `<div class="tdb-panel" role="dialog" aria-label="Build on the class map"><div class="tdb-head"><b>Your build${t.tokens > 1 ? `s: ${t.tokens}` : ''}</b><button class="btn small ghost" data-b="close">Close</button></div>
+    <div class="tdb-map" style="aspect-ratio:${I.w}/${I.h};${I.map ? `background-image:url('${esc(I.map)}')` : ''}">${pads}</div>
+    ${buildMsg ? `<p class="err">${esc(buildMsg)}</p>` : ''}${pick}</div>`;
+}
+function buildClick(e) {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  const a = b.dataset.b;
+  if (a === 'open') { buildOpen = true; buildPick = null; buildMsg = ''; send('tdq', {}); }
+  if (a === 'close') { buildOpen = false; buildPick = null; }
+  if (a === 'pad') buildPick = { pad: +b.dataset.i };
+  if (a === 'type' && buildPick) send('build', { pad: buildPick.pad, type: +b.dataset.t });
+  if (a === 'up' && buildPick) send('build', { pad: buildPick.pad, up: true });
+  buildUI();
 }
 
 /* ---------- arcade styles (games.js): the same questions as a maze, a plane or moles ---------- */
@@ -397,6 +440,7 @@ function render() {
   typeset(app);
   const f = app.querySelector('[data-autofocus]') || (S.screen === 'join' && document.getElementById(S.code ? 'name' : 'code'));
   if (f) f.focus();
+  buildUI();
 }
 
 /* ---------- events ---------- */

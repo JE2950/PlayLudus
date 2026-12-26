@@ -588,10 +588,10 @@
     const PATH = T.path || TD.PATH, PADS = T.pads || TD.PADS, MW = 1000, MH = T.path ? 667 : TD.H;
     el.innerHTML = `<div class="arc arc-tower td-${th}">
       <div class="td-hud"><span class="td-coins" title="Coins: earn them with right answers">🪙 <b>0</b></span><span class="td-lives" title="Lives">❤️ <b>0</b></span><span class="td-wave">Wave <b>1</b></span>
-        <button class="td-mute" type="button" aria-pressed="false" title="Music on or off">♪</button>${opts.board ? '<button class="td-auto on" type="button" aria-pressed="true" title="Spend the class’s coins automatically">Auto-build: on</button>' : ''}
+        <button class="td-mute" type="button" aria-pressed="false" title="Music on or off">♪</button>${opts.board ? '<button class="td-auto" type="button" aria-pressed="false" title="Spend the class’s coins automatically">Auto-build: off</button>' : ''}
         <span class="td-power" title="Power: each right answer keeps your towers firing for ${TD.POWER_PER} more seconds"><span class="td-pbar"><i></i></span><b>0s</b></span></div>
       <div class="td-main">
-        <div class="arc-field td-field"><canvas></canvas><div class="td-menu" hidden></div><div class="arc-msg" aria-live="assertive"></div><div class="td-banner" aria-live="polite"></div>${opts.board ? '<ol class="td-feed" aria-live="polite"></ol>' : ''}</div>
+        <div class="arc-field td-field"><canvas></canvas><div class="td-menu" hidden></div><div class="arc-msg" aria-live="assertive"></div><div class="td-banner" aria-live="polite"></div>${opts.board ? '<ol class="td-feed" aria-live="polite"></ol><div class="td-top"></div>' : ''}</div>
         <aside class="td-side" aria-label="Towers and powers">
           <div class="td-tabs" role="tablist"><button role="tab" class="on" data-tab="towers">Towers</button><button role="tab" data-tab="powers">Powers</button></div>
           <div class="td-list"></div>
@@ -621,7 +621,7 @@
     const S = {
       q: null, waiting: false, coins: TD.START_COINS, lives: TD.LIVES, power: TD.POWER_PER, streak: 0,
       wave: 0, spawnLeft: [], spawnT: 0, gap: 3, enemies: [], towers: PADS.map(() => null), shots: [], pops: [], t: 0, fell: 0,
-      sel: null, drag: null, freezeT: 0, frenzyT: 0, goldN: 0, cds: {}
+      sel: null, drag: null, freezeT: 0, frenzyT: 0, goldN: 0, cds: {}, recent: [], inBreak: false, tally: {}
     };
     // Path lengths, so an enemy's place is one number: how far it has walked
     const segs = []; let total = 0;
@@ -667,11 +667,14 @@
       for (let i = 0; i < 5 + 2 * n; i++) ls.push(0);
       for (let i = 0; i < Math.floor((n - 1) * 1.2); i++) ls.splice(2 + Math.floor(Math.random() * ls.length), 0, 1);
       if (n % 5 === 0) for (let i = 0; i < n / 5; i++) ls.push(2);
-      S.spawnLeft = ls; S.spawnT = 0.5; S.gap = Math.max(0.4, 1.05 - n * 0.04);
+      S.inBreak = false; S.spawnLeft = ls; S.spawnT = 0.5; S.gap = Math.max(0.4, 1.05 - n * 0.04) * (diff() < 1 ? 1.2 : 1);
       shout(`Wave ${n}${n % 5 === 0 ? ': here comes ' + T.enemies[2] + '!' : ''}`);
     }
+    // Difficulty follows the last ten answers: gentler below 60% right, tougher above 90%
+    const diff = () => { const r = S.recent; if (r.length < 6) return 1; const a = r.reduce((n, x) => n + x, 0) / r.length; return a < 0.6 ? 0.75 : a > 0.9 ? 1.2 : 1; };
+    const note = right => { S.recent.push(right ? 1 : 0); if (S.recent.length > 10) S.recent.shift(); };
     function spawn(type) {
-      const e = TD.ENEMIES[type], hp = Math.round(e.hp * (1 + 0.2 * (S.wave - 1)) * (S.wave > 15 ? 1 + 0.04 * (S.wave - 15) : 1));
+      const e = TD.ENEMIES[type], hp = Math.max(1, Math.round(e.hp * (1 + 0.2 * (S.wave - 1)) * (S.wave > 15 ? 1 + 0.04 * (S.wave - 15) : 1) * diff()));
       S.enemies.push({ type, d: 0, hp, max: hp, speed: e.speed * (1 + Math.min(0.45, S.wave * 0.02)), slowT: 0, bob: Math.random() * 6 });
     }
     function lose(e) {
@@ -701,7 +704,11 @@
       S.freezeT = Math.max(0, S.freezeT - dt); S.frenzyT = Math.max(0, S.frenzyT - dt);
       for (const k2 in S.cds) S.cds[k2] = Math.max(0, S.cds[k2] - dt);
       // Spawning
-      if (!S.spawnLeft.length && !S.enemies.length) { S.gap -= dt; if (S.gap <= 0) nextWave(); }
+      if (!S.spawnLeft.length && !S.enemies.length) {
+        // A short build break after each wave: the invaders wait, the questions carry on
+        if (S.wave > 0 && !S.inBreak) { S.inBreak = true; S.gap = 6; shout(`Wave ${S.wave} held! Build break`, 1800); }
+        S.gap -= dt; if (S.gap <= 0) nextWave();
+      }
       else if (S.spawnLeft.length && !S.freezeT) { S.spawnT -= dt; if (S.spawnT <= 0) { spawn(S.spawnLeft.shift()); S.spawnT = S.gap; } }
       // Power drains only while invaders are on the road
       if (S.enemies.length) S.power = Math.max(0, S.power - dt);
@@ -791,6 +798,7 @@
         ctx.font = '62px system-ui, "Apple Color Emoji", "Segoe UI Emoji"'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(T.goal, end[0], end[1] + 10);
       }
       if (S.freezeT > 0) { ctx.fillStyle = 'rgba(170,210,255,.18)'; ctx.fillRect(0, 0, MW, MH); }
+      if (S.inBreak && S.gap > 0) { ctx.font = '800 30px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.fillStyle = '#fff'; const tx = `Next wave in ${Math.ceil(S.gap)}`; ctx.strokeText(tx, MW / 2, MH - 40); ctx.fillText(tx, MW / 2, MH - 40); }
       const dragging = S.drag && S.drag.over, placing = S.drag || S.sel != null;
       // Range of the tower being placed
       if (S.drag && S.drag.type != null && S.drag.pad != null) { const [x, y] = PADS[S.drag.pad]; ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, TD.TOWERS[S.drag.type].range, 0, 7); ctx.fill(); ctx.stroke(); }
@@ -997,14 +1005,41 @@
       openMenu(i);
     });
 
+    // Longer questions and pictures earn more power, so reading time isn't punished
+    function powerFor(q) {
+      if (!q) return TD.POWER_PER;
+      const txt = String(q.q || '').replace(/<[^>]+>/g, '').length + Math.max(0, ...(q.answers || []).map(a => String(a).length));
+      const pics = q.image || (q.answers || []).some(a => /^img:/i.test(String(a)));
+      return TD.POWER_PER + Math.min(6, Math.max(0, Math.round((txt - 24) / 25))) + (pics ? 3 : 0);
+    }
+
     /* The class's map on the board: every right answer from any pupil earns coins and power */
     const feed = root.querySelector('.td-feed'), autoBtn = root.querySelector('.td-auto');
-    let auto = true, autoT = 0;
+    let auto = !!opts.auto, autoT = 0;
+    if (autoBtn) { autoBtn.classList.toggle('on', auto); autoBtn.setAttribute('aria-pressed', String(auto)); autoBtn.textContent = 'Auto-build: ' + (auto ? 'on' : 'off'); }
     if (autoBtn) autoBtn.addEventListener('click', () => { auto = !auto; autoBtn.classList.toggle('on', auto); autoBtn.setAttribute('aria-pressed', String(auto)); autoBtn.textContent = 'Auto-build: ' + (auto ? 'on' : 'off'); });
+    function feedLine(text, cls, ms) { if (!feed) return; const li = document.createElement('li'); li.textContent = text; if (cls) li.className = cls; feed.prepend(li); while (feed.children.length > 6) feed.lastChild.remove(); setTimeout(() => li.classList.add('go'), ms || 1400); setTimeout(() => li.remove(), (ms || 1400) + 800); }
+    const topEl = root.querySelector('.td-top');
     function classAnswer(right, name) {
+      note(right);
       if (!right) return;
       S.coins += 10; S.power = Math.min(TD.POWER_MAX, S.power + 1.5);
-      if (feed && name) { const li = document.createElement('li'); li.textContent = `✓ ${name}`; feed.prepend(li); while (feed.children.length > 5) feed.lastChild.remove(); setTimeout(() => li.classList.add('go'), 1400); setTimeout(() => li.remove(), 2200); }
+      if (name) { feedLine(`✓ ${name}`); S.tally[name] = (S.tally[name] || 0) + 1; }
+      if (topEl) topEl.innerHTML = '<b>Powering the towers</b>' + Object.entries(S.tally).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, c], i) => `<span>${i + 1}. ${esc(n)} <i>${c}</i></span>`).join('');
+    }
+    // A pupil spends a build he earned: a new tower on an empty base, or one level on a tower
+    function boardBuild(i, type, name) {
+      if (i < 0 || i >= PADS.length || S.towers[i] || !TD.TOWERS[type]) return false;
+      S.towers[i] = { type, level: 1, cd: 0, fire: 0, face: 1, by: name };
+      S.pops.push({ x: PADS[i][0], y: PADS[i][1], r: 60, t: 0.7, max: 0.7, ring: true, gold: true });
+      feedLine(`🏗️ ${name} built ${T.towers[type]}`, 'build', 2600); return true;
+    }
+    function boardUp(i, name) {
+      const t = S.towers[i]; if (!t || t.level >= TD.MAXLV) return false;
+      t.level++; S.pops.push({ x: PADS[i][0], y: PADS[i][1], r: 60, t: 0.7, max: 0.7, ring: true, gold: true });
+      feedLine(`⬆️ ${name}: ${T.towers[t.type]} to level ${t.level}`, 'build', 2600);
+      if (t.level === 6 || t.level === 11) shout(`${T.towers[t.type]}: new look!`, 1500);
+      return true;
     }
     // Auto-build: spends the class's coins every few seconds, building first and then levelling the weakest tower
     function autoBuild(dt) {
@@ -1047,12 +1082,13 @@
       },
       result(r) {
         [...ansEl.children].forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === r.correctIndex); b.classList.toggle('wrong', !r.right && j === r.choice); b.classList.toggle('dim', j !== r.correctIndex && !(j === r.choice)); });
+        note(r.right);
         if (r.right) {
           S.streak++;
-          const bonus = Math.min(4, S.streak - 1) * 5, dbl = S.goldN > 0, coins = (TD.COINS + bonus) * (dbl ? 2 : 1);
+          const bonus = Math.min(4, S.streak - 1) * 5, dbl = S.goldN > 0, coins = (TD.COINS + bonus) * (dbl ? 2 : 1), secs = powerFor(S.q);
           if (dbl) S.goldN--;
-          S.coins += coins; S.power = Math.min(TD.POWER_MAX, S.power + TD.POWER_PER);
-          say(`<b>Correct! +${coins} 🪙</b><span>Towers powered for ${TD.POWER_PER} more seconds${dbl ? ' · double coins' : bonus ? ' · streak bonus' : ''}</span>`, true, 900);
+          S.coins += coins; S.power = Math.min(TD.POWER_MAX + (secs - TD.POWER_PER), S.power + secs);
+          say(`<b>Correct! +${coins} 🪙</b><span>Towers powered for ${secs} more seconds${dbl ? ' · double coins' : bonus ? ' · streak bonus' : ''}</span>`, true, 900);
         } else {
           S.streak = 0;
           say(`<b>Not quite</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>`, false, Math.max(1700, r.lockMs || 0));
@@ -1061,7 +1097,7 @@
       },
       pause(on) { paused = !!on; tune(); },
       destroy() { dead = true; song.pause(); song.removeAttribute('src'); if (ghost) ghost.remove(); document.removeEventListener('pointerdown', kick); document.removeEventListener('keydown', kick); cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(msgT); clearTimeout(bannerT); document.removeEventListener('keydown', onKey); el.innerHTML = ''; },
-      classAnswer,
+      classAnswer, boardBuild, boardUp, slots: () => S.towers.map(t => (t ? [t.type, t.level] : 0)),
       setFull(on) { opts.full = !!on; size(); },
       summary() { const ts = S.towers.filter(Boolean); return { w: Math.max(1, S.wave), l: S.lives, t: ts.length, v: ts.reduce((n, t) => n + t.level, 0), f: S.fell }; },
       _state: S,
@@ -1070,5 +1106,12 @@
     };
   }
 
-  window.GAMES = { STYLES, ARCADE, WORD, BOARD, mount, isArcade: s => ARCADE.includes(s), isWord: s => WORD.includes(s), isBoard: s => BOARD.includes(s), isGame: s => ARCADE.includes(s) || WORD.includes(s) || BOARD.includes(s) };
+  // What a pupil's device needs to show the class's map in miniature
+  function tdInfo() {
+    const th = tdTheme(), T = TD.THEMES[th];
+    return { th, pads: T.pads || TD.PADS, w: 1000, h: T.path ? 667 : TD.H, map: T.path ? tdSrc('td-' + th + '-map') : '', towers: T.towers, about: TD.TOWERS.map(b => b.about), max: TD.MAXLV,
+      art: (type, lv) => tdSrc(`td-${th}-t${type}${tdTier(lv || 1) > 1 ? '-' + tdTier(lv) : ''}`) };
+  }
+
+  window.GAMES = { STYLES, ARCADE, WORD, BOARD, mount, isArcade: s => ARCADE.includes(s), isWord: s => WORD.includes(s), isBoard: s => BOARD.includes(s), isGame: s => ARCADE.includes(s) || WORD.includes(s) || BOARD.includes(s), tdInfo };
 })();
