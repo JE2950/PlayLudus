@@ -4,7 +4,7 @@ Ludus is a classroom quiz game, similar to Blooket. Teachers build sets of multi
 
 This guide gets your own copy running. It takes 30–45 minutes, needs no coding, and costs nothing (a custom web address is optional, at roughly £10 a year). Once it's running, **USER-GUIDE.md** explains day-to-day use.
 
-This copy is set up for Ludgrove: the home pages use the school's navy and white, and each set can be tagged **Latin** or **French**. A tagged set takes on that subject's look, with a pixel takeover animation, as soon as a game starts. The name, subjects, colours and music are all in `assets/config.js` and `assets/style.css`.
+The home pages use the Ludus house look (imperial purple and gold), and each set can be tagged **Latin**, **French**, **Geography** or **History**. A tagged set takes on that subject's look, with a pixel takeover animation, as soon as a game starts. The name, subjects, colours and music are all in `assets/config.js` and `assets/style.css`.
 
 ## How it fits together
 
@@ -21,7 +21,7 @@ When you change a file on GitHub, Netlify republishes the site automatically wit
 - `teacher.html`: the teacher area (sign-in, library, set editor)
 - `host.html`: the live-game screen for the projector
 - `assets/config.js`: **your settings, the only file you need to edit** (name, crest, subjects)
-- `assets/theme.js`: switches between the Ludgrove, Latin and French looks
+- `assets/theme.js`: switches between the house look and the subject looks
 - `assets/`: styles, scripts, fonts, music, icons
 - `supabase/setup.sql`: the database setup, run once
 - `supabase/functions/quiz-admin/index.ts`: a small server function behind the Teachers admin page
@@ -152,7 +152,7 @@ A summary of the data protection position for IT, which you can copy:
 
 - **Name, web address, mode names:** edit `assets/config.js` on GitHub and commit.
 - **Colours:** in `assets/style.css`, change the `--accent` and `--accent-deep` colours near the top (both the light and dark sets).
-- **Crest:** upload the school crest as `assets/ludgrove-logo.png`. It appears on the join page, the sign-in page and the library. Until the file exists the pages show the name alone.
+- **Crest (optional):** upload a crest image to `assets/` and put its path in `crest` in `assets/config.js` (and a school name in `school`, if you want one). It appears on the join page, the sign-in page and the library. Left blank, the pages show the Ludus name alone.
 - **Music:** each subject has a lobby track (`latin-lobby.mp3`, `french-lobby.mp3`), playing while pupils join, and a game track (`latin.mp3`, `french.mp3`) from Start to the end. Music plays from the host laptop only; pupils' laptops stay silent. Replace a file to change it. Sets with no subject use `lobby.mp3`, `classic.mp3` and `fishing.mp3`. The tracks loop, so pick ones without a long intro or fade-out. Browsers can keep the old tracks for up to a day.
 - **Subjects:** the `subjects` block in `assets/config.js` holds each subject's name, mode names, fish names and takeover colours. Its colours and fonts are in `assets/style.css` under "Subject themes". A new subject also needs adding to the `subject in (...)` line of `supabase/setup.sql`.
 - **Add teachers:** use the **Teachers** page in the site. They sign in with the email and starting password you give them.

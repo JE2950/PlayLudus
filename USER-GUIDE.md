@@ -101,6 +101,7 @@ Every game works through the whole set: each question comes up once, in a shuffl
 - **Maze chase:** the question sits above a maze with an answer by each corner. Pupils steer with the arrow keys or WASD (or swipe on a tablet) to the right corner while two ghosts chase them. Caught means back to the middle.
 - **Airplane:** answers fly in from the right. Pupils fly into the right one by moving the mouse, dragging a finger or using the arrow keys. Latin sets fly a sun chariot, French a hot-air balloon, everything else a biplane.
 - **Whack-a-mole:** moles pop up holding answers. Pupils click the right mole or press its number.
+- **Tower defence:** invaders march along a road. Each right answer earns coins and keeps every tower firing for 8 more seconds (up to 24), so pupils have to keep answering: stop, and the towers fall silent. Pupils tap a stone base to build a tower and tap a tower to upgrade it. If invaders get through, the wave starts again and the towers stay. Latin sets defend a Roman fort, French sets a Paris café, and other sets a castle.
 - **Type the answer:** pupils type the answer. Capitals, accents, macrons, a final full stop and a leading "the", "a", "an" or "to" don't matter; the right spelling shows afterwards.
 - **Anagram:** pupils put the answer's jumbled letters in order.
 - **Hangman:** pupils guess letters; six wrong letters and the question counts as wrong.
@@ -189,7 +190,7 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 - They join at your site with the code and a first name. Names pass through a profanity filter, and two pupils can't use the same name at once.
 - Each question appears when they click **Show question** or **Next question**. Questions come in a shuffled order and repeat until time runs out.
 - After each answer they see straight away whether they were right, with the right answer highlighted.
-- When they join, the page changes from the Ludgrove look to the subject's look. Latin sets label the answers I to IV; the number keys 1 to 4 still work.
+- When they join, the page changes from the house look to the subject's look. Latin sets label the answers I to IV; the number keys 1 to 4 still work.
 - If their laptop refreshes or drops out, they rejoin automatically with their score. Moving to a different laptop needs the teacher's say-so (see above).
 - At the end they see their position, accuracy and best streak, plus each question they got wrong with the right answer.
 

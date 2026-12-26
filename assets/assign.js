@@ -74,7 +74,7 @@ async function start(code, typedName) {
     return render();
   }
   A = { code, ...data, sets: (data.sets || []).map(cleanSet).filter(s => s.questions.length) };
-  // The code's subject: the one all its sets share (a mixed revision folder keeps the Ludgrove look)
+  // The code's subject: the one all its sets share (a mixed revision folder keeps the house look)
   const subs = [...new Set(A.sets.map(s => THEME.subjectFor(s)))];
   A.subject = subs.length === 1 ? subs[0] : null;
   if (typedName && !me.first) { const parts = String(typedName).trim().split(/\s+/); me.first = parts[0] || ''; if (parts[1]) me.initial = parts[1][0].toUpperCase(); }
@@ -279,7 +279,7 @@ function render() {
       if (arcadeOn()) {
         if (arc && document.getElementById('arcade')) { const hs = document.getElementById('hud-slot'); if (hs) hs.innerHTML = hud(); return; }
         app.innerHTML = `<div class="wrap play arcade-wrap"><div id="hud-slot">${hud()}</div><div class="stage arcade-stage" id="arcade"></div></div>`;
-        if (!fishing()) RUNNER.show(THEME.current, G.runner); else RUNNER.hide();
+        if (!fishing() && G.style !== 'tower') RUNNER.show(THEME.current, G.runner); else RUNNER.hide();
         arc = GAMES.mount(document.getElementById('arcade'), G.style, { onPick: j => answer(j), onType: typed, onLetter: letter, onMatch: matchLocal });
         arc.question(payload());
         return;
@@ -318,7 +318,7 @@ function render() {
   }
   app.innerHTML = h;
   document.body.classList.toggle('water', V.screen === 'play' && fishing());
-  if (V.screen === 'play' && !fishing() && G) RUNNER.show(THEME.current, G.runner); else RUNNER.hide();
+  if (V.screen === 'play' && !fishing() && G && G.style !== 'tower') RUNNER.show(THEME.current, G.runner); else RUNNER.hide();
   typeset(app);
   const f = app.querySelector('[data-autofocus]') || (V.screen === 'name' && document.getElementById(me.first ? 'a-init' : 'a-first'));
   if (f) f.focus();

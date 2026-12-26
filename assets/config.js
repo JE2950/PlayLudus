@@ -6,11 +6,10 @@ window.APP = {
   // The name shown on every page, in tab titles and on downloaded files.
   name: 'Ludus',
 
-  // The school name shown above the app name on the home pages, and the crest image.
-  // Put the crest at assets/ludgrove-logo.png (a PNG with a transparent background works best).
-  // Until that file exists, the pages show the name alone.
-  school: 'Ludgrove',
-  crest: 'assets/ludgrove-logo.png',
+  // Optional: a school name shown small above the headings on the home pages, and a crest image
+  // (for example assets/crest.png, a PNG with a transparent background). Leave both as '' for none.
+  school: '',
+  crest: '',
 
   // From Supabase: Project Settings → Data API (Project URL) and → API Keys (Publishable key).
   // The publishable key is meant to be public; the database rules decide what it can do.
@@ -107,8 +106,8 @@ window.APP = {
     history: [['Normans', '#5b2a4a'], ['Saxons', '#2f5b8c'], ['Tudors', '#a8402c'], ['Victorians', '#2e6b4e']],
     none: [['Red', '#c7392b'], ['Blue', '#1f5fae'], ['Green', '#1f8a5c'], ['Gold', '#b8892b']]
   },
-  // Takeover colours for the Ludgrove pages (used when a game ends and the page returns home).
-  pixels: ['#002664', '#ffffff', '#dbe6f6', '#0a3a86', '#f4f6fa', '#002664'],
+  // Takeover colours for the home pages (used when a game ends and the page returns home).
+  pixels: ['#4a2c8f', '#ffffff', '#ece6f7', '#f2b632', '#f7f4ee', '#4a2c8f'],
 
   // Must match the name you give the Edge Function in Supabase (setup step 6).
   adminFunction: 'quiz-admin'

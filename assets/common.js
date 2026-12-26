@@ -177,7 +177,7 @@ L.fishSVG = (tier, shape, size = 120) => {
 };
 
 
-/* ---------- Guided tour (the "?" button), after the Ludgrove Division Screen's tour ----------
+/* ---------- Guided tour (the "?" button), after the Division Screen's tour ----------
    LB.tour.start(steps) runs one. Tours only ever start from the ? button or the ? key.
    A step: { sel, title, text }. A step whose element isn't on screen sits in the middle with no spotlight. */
 L.tour = (() => {

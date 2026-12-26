@@ -182,7 +182,7 @@ function header() {
     ${window.APP.logo()}
     <span class="chip">Teacher</span>
     <span class="saved" id="saved">Saved</span>
-    <span class="who">${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}${cfg.plain ? ' <button class="btn small" data-act="ludgrovify" title="Bring back the Ludgrove name and crest">Ludgrove-ify</button>' : ' <button class="hush" data-act="unlock" tabindex="-1" aria-hidden="true">?</button>'}</span>
+    <span class="who">${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}</span>
   </header>`;
 }
 function render() {
@@ -216,7 +216,7 @@ const TOURS = {
   ],
   edit: () => [
     { sel: '#set-title', title: 'Name the set', text: 'Pupils see this name on the board and in revision folders.' },
-    { sel: '#set-subject', title: 'Subject', text: 'Latin, French, Geography or History gives the game that subject’s look, music, runners and fishing treasures. Leave it on the first option and Ludus works the subject out from the questions. None keeps the Ludgrove look.' },
+    { sel: '#set-subject', title: 'Subject', text: 'Latin, French, Geography or History gives the game that subject’s look, music, runners and fishing treasures. Leave it on the first option and Ludus works the subject out from the questions. None keeps the house look.' },
     { sel: '.q', title: 'A question', text: 'Type the question, then two to four answers. The round button marks the right one. If two answers are the same, a warning appears, because pupils would only see one of them.' },
     { sel: '.q-pic, .pic-btn', title: 'Pictures', text: 'Add a picture to the question, or press the picture button beside an answer to make that answer a picture. Pasting a picture’s web address into an answer box does the same. Use it for flags, maps and diagrams.' },
     { sel: '[data-act="toggle-import"]', title: 'Import questions', text: 'Paste rows from Excel, paste a Quizlet export, or upload a spreadsheet. With Quizlet you choose which way round the questions go, and cards that share a word are combined so no wrong answer is ever another right one.' },
@@ -505,7 +505,7 @@ function assignmentCSV(a) {
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 /* Printable poster (one per page) or slips (eight per page) with the QR code, code and address,
-   in the look of the set's subject (Latin, French, Geography, History), or Ludgrove navy for anything else */
+   in the look of the set's subject (Latin, French, Geography, History), or the house purple for anything else */
 function asgSubject(a) {
   if (a.set_id) return THEME.subjectFor(getSet(a.set_id) || {});
   const tally = {}; sets.filter(s => s.folder_id === a.folder_id && mine(s)).forEach(s => { const k = THEME.subjectFor(s); if (k) tally[k] = (tally[k] || 0) + 1; });
@@ -527,34 +527,13 @@ function printCard(a, slips) {
     @page{size:A4;margin:12mm} *{box-sizing:border-box} body{margin:0;font-family:${L.body};color:${L.ink};-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:6mm} .c{padding:5mm;break-inside:avoid;text-align:center}
     .c.big{padding:10mm 4mm;margin-top:6mm} .logo{font:700 10px/1.4 Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:${L.accent}}
-    .stripe{margin:-10mm -4mm 8mm} .crest{display:block;width:22mm;height:22mm;margin:0 auto 4mm;padding:3mm;background:#002664;border-radius:3mm}
+    .stripe{margin:-10mm -4mm 8mm} .crest{display:block;width:22mm;height:22mm;margin:0 auto 4mm;padding:3mm;background:#4a2c8f;border-radius:3mm}
     h1{font-family:${L.face};font-size:18px;margin:2mm 0 3mm;color:${L.ink}} .big h1{font-size:36px;margin:4mm 0 8mm} .qr svg{width:32mm;height:32mm} .big .qr svg{width:90mm;height:90mm}
     ol{text-align:left;margin:3mm auto 0;padding-left:5mm;max-width:80mm;font-size:12px;line-height:1.6} .big ol{font-size:22px;max-width:150mm;margin-top:10mm} ol b{color:${L.accent}}
     .code{font-family:"Courier New",monospace;font-size:1.3em;letter-spacing:.12em} .due{font-size:12px;margin:2mm 0 0;color:${L.accent}} .big .due{font-size:20px}
     ${L.css}
   </style></head><body>${slips ? `<div class="grid">${Array.from({ length: 8 }, () => one(false)).join('')}</div>` : one(true)}<script>window.onload=()=>{(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>window.print(),250))}<\/script></body></html>`);
   w.document.close();
-}
-
-/* ---------- plain mode (private tutoring): a hidden button, a password, and no school branding from then on ---------- */
-function unlockBox() {
-  if (document.getElementById('unlock-box')) return;
-  const box = document.createElement('div'); box.id = 'unlock-box'; box.className = 'weak-box';
-  box.innerHTML = `<form class="weak-panel unlock-panel" autocomplete="off"><h2>Unlock?</h2><input class="in" type="password" id="unlock-pw" aria-label="Password" autocomplete="off"><p class="err" id="unlock-err" role="alert"></p><div class="ed-row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-u="close">Cancel</button><button class="btn primary">Unlock</button></div></form>`;
-  document.body.appendChild(box);
-  const close = () => box.remove();
-  box.addEventListener('click', e => { if (e.target === box || e.target.dataset.u === 'close') close(); });
-  box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  box.querySelector('form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const pw = document.getElementById('unlock-pw').value;
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
-    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (hex !== cfg.PLAIN_HASH) { document.getElementById('unlock-err').textContent = 'No.'; return; }
-    try { localStorage.setItem(cfg.plainKey, '1'); } catch (err) {}
-    location.reload();
-  });
-  setTimeout(() => document.getElementById('unlock-pw').focus(), 30);
 }
 
 /* ---------- Spin the wheel and Open the box: pick a question for the class, on the projector ---------- */
@@ -1308,8 +1287,6 @@ app.addEventListener('click', async e => {
     case 'edit': view = { name: 'edit', setId: id, folder: view.folder }; ui = {}; render(); break;
     case 'view': view = { name: 'view', setId: id, folder: view.folder }; ui = { search: ui.search }; render(); window.scrollTo(0, 0); break;
     case 'export': exportSet(getSet(id)); break;
-    case 'unlock': unlockBox(); break;
-    case 'ludgrovify': try { localStorage.removeItem(cfg.plainKey); } catch (err) {} location.reload(); break;
     case 'worksheet': await flushAll(); view = { name: 'worksheet', setId: id, from: view.name, folder: view.folder }; ui = { ws: { kind: 'match', count: '', dir: wsDir(getSet(id)), key: true, bank: true, backwards: false, seed: wsSeed() } }; render(); break;
     case 'tools': await flushAll(); { const set = getSet(id); THEME.takeover(THEME.subjectFor(set), () => {}); view = { name: 'tools', setId: id, from: view.name, folder: view.folder }; ui = { tool: t.dataset.tool || 'wheel', left: (set.questions || []).filter(LB.validQ).map(q => q.id), opened: [], pick: null, shown: false, angle: 0 }; ui.cq = cqSetup(); render(); } break;
     case 'tool': cqStop(); ui.tool = t.dataset.tool; ui.pick = null; ui.shown = false; if (ui.tool === 'class') ui.cq = cqSetup(ui.cq); render(); break;

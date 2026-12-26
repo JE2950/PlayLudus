@@ -16,13 +16,14 @@
     maze:  { name: 'Maze chase',   about: 'Run to the corner with the right answer. Don’t get caught by the ghosts.' },
     plane: { name: 'Airplane',     about: 'Steer up and down to fly into the right answer.' },
     mole:  { name: 'Whack-a-mole', about: 'Moles pop up holding answers. Whack the right one.' },
+    tower: { name: 'Tower defence', about: 'Right answers build towers and keep them firing. Hold back the invaders.' },
     type:    { name: 'Type the answer', about: 'Type the answer. Spelling counts; accents and capitals don’t.', words: true },
     anagram: { name: 'Anagram',         about: 'Put the jumbled letters in order to spell the answer.', words: true },
     hangman: { name: 'Hangman',         about: 'Guess the answer one letter at a time. Six wrong letters and it’s over.', words: true },
     find:    { name: 'Find the match',  about: 'Six answers on the board. Tap the one that matches each question.', board: true },
     pairs:   { name: 'Matching pairs',  about: 'Turn over two cards at a time to find each question and its answer.', board: true }
   };
-  const ARCADE = ['maze', 'plane', 'mole'], WORD = ['type', 'anagram', 'hangman'], BOARD = ['find', 'pairs'];
+  const ARCADE = ['maze', 'plane', 'mole', 'tower'], WORD = ['type', 'anagram', 'hangman'], BOARD = ['find', 'pairs'];
   /* Drawn pictures for the games (assets/games). A page can supply them itself in window.GAME_ART. */
   const IMG = {};
   const art = name => {
@@ -39,6 +40,7 @@
   function mount(el, style, opts) {
     if (WORD.includes(style)) return mountWord(el, style, opts);
     if (BOARD.includes(style)) return mountMatch(el, style, opts);
+    if (style === 'tower') return mountTower(el, opts);
     const make = { maze: Maze, plane: Plane, mole: Mole }[style];
     if (!make) return null;
     el.innerHTML = `<div class="arc arc-${style}">
@@ -103,8 +105,8 @@
         msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>` : `<b>${esc(r.note || 'Not quite')}</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>`;
         game.result && game.result(r);
       },
-      pause(on) { paused = !!on; },
-      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); el.innerHTML = ''; }
+      pause(on) { paused = !!on; tune(); },
+      destroy() { dead = true; song.pause(); song.removeAttribute('src'); document.removeEventListener('pointerdown', kick); document.removeEventListener('keydown', kick); cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); el.innerHTML = ''; }
     };
   }
 
@@ -534,6 +536,344 @@
       },
       result() {}, pause() {},
       destroy() { dead = true; clearTimeout(msgT); el.innerHTML = ''; }
+    };
+  }
+
+  /* ---------- Tower defence ----------
+     Invaders march along a road. Right answers earn coins to build and upgrade towers, and keep every tower
+     powered for a few more seconds: stop answering and the towers fall silent, so the questions never stop. */
+  const TD = {
+    POWER_PER: 8, POWER_MAX: 24, COINS: 25, START_COINS: 100, LIVES: 15,
+    W: 1000, H: 560,
+    PATH: [[-40, 120], [230, 120], [230, 330], [470, 330], [470, 110], [720, 110], [720, 420], [380, 470], [150, 470], [150, 545]],
+    PADS: [[120, 230], [340, 220], [340, 430], [590, 220], [600, 40], [830, 230], [600, 520], [830, 470], [260, 540], [40, 380]],
+    TOWERS: [
+      { cost: 50, range: 175, rate: 1.1, dmg: 1, kind: 'shot' },
+      { cost: 90, range: 195, rate: 0.45, dmg: 2, splash: 75, kind: 'lob' },
+      { cost: 70, range: 150, rate: 0.7, dmg: 0, slow: 0.45, kind: 'pulse' }
+    ],
+    ENEMIES: [{ hp: 3, speed: 62, lives: 1, size: 58 }, { hp: 10, speed: 44, lives: 2, size: 70 }, { hp: 34, speed: 30, lives: 4, size: 96 }],
+    THEMES: {
+      latin:  { path: [[-26, 140], [814, 140], [869, 155], [902, 215], [869, 277], [814, 299], [104, 299], [65, 326], [51, 391], [72, 449], [130, 477], [586, 479], [684, 511], [775, 533], [817, 539]], pads: [[314, 67], [627, 67], [188, 215], [472, 215], [765, 215], [174, 381], [431, 384], [678, 378], [278, 564], [573, 564]], goal: '🏛️', name: 'the fort', towers: ['Archer tower', 'Catapult', 'Sacred geese'], enemies: ['barbarians', 'a chieftain', 'a war elephant'], ground: '#b9c77d', ground2: '#a8b86c', road: '#d8c49a', edge: '#9c875c', shot: '#5a3b1c', lob: '#7d7468' },
+      french: { path: [[-26, 140], [814, 140], [869, 155], [902, 215], [869, 277], [814, 299], [104, 299], [65, 326], [51, 391], [72, 449], [130, 477], [586, 479], [677, 505], [729, 521], [762, 524]], pads: [[314, 65], [627, 65], [188, 215], [471, 215], [764, 215], [174, 381], [430, 385], [678, 378], [277, 564], [573, 564]], goal: '🥐', name: 'the bistro', towers: ['Baguette baker', 'Cheese catapult', 'Mime'], enemies: ['pigeons', 'a rat', 'a hungry tourist'], ground: '#c9d6a3', ground2: '#b8c891', road: '#cfc6bb', edge: '#8f857a', shot: '#d9a45b', lob: '#f2c94c' },
+      castle: { goal: '🏰', name: 'the castle', towers: ['Archer tower', 'Cannon', 'Tar pot'], enemies: ['raiders', 'a knight', 'a battering ram'], ground: '#9fc07a', ground2: '#8fb06a', road: '#c9b48a', edge: '#8a7550', shot: '#5a3b1c', lob: '#333' }
+    }
+  };
+  const tdTheme = () => ({ latin: 'latin', french: 'french' })[window.THEME && THEME.current] || 'castle';
+
+  function mountTower(el, opts) {
+    const th = tdTheme(), T = TD.THEMES[th];
+    // A painted map (assets/games/td-<theme>-map.webp) brings its own road and build spots, measured in a 1000 x 667 frame
+    const PATH = T.path || TD.PATH, PADS = T.pads || TD.PADS, MW = 1000, MH = T.path ? 667 : TD.H;
+    el.innerHTML = `<div class="arc arc-tower">
+      <div class="td-hud"><span class="td-coins" title="Coins: earn them with right answers">🪙 <b>0</b></span><span class="td-lives" title="Lives">❤️ <b>0</b></span><span class="td-wave">Wave <b>1</b></span>
+        <button class="td-mute" type="button" aria-pressed="false" title="Music on or off">♪</button>
+        <span class="td-power" title="Power: each right answer keeps your towers firing for ${TD.POWER_PER} more seconds"><span class="td-pbar"><i></i></span><b>0s</b></span></div>
+      <div class="arc-field td-field"><canvas></canvas><div class="td-menu" hidden></div><div class="arc-msg" aria-live="assertive"></div><div class="td-banner" aria-live="polite"></div></div>
+      <div class="td-qa"><div class="arc-q" aria-live="polite"></div><div class="answers td-ans"></div></div>
+      <p class="arc-help hint">Each right answer earns ${TD.COINS} coins and powers your towers for ${TD.POWER_PER} seconds. Tap a stone base to build; tap a tower to upgrade it. Keys 1 to 4 answer.</p></div>`;
+    const root = el.firstElementChild, field = root.querySelector('.td-field'), cv = field.querySelector('canvas'), ctx = cv.getContext('2d');
+    const menu = field.querySelector('.td-menu'), msg = field.querySelector('.arc-msg'), banner = field.querySelector('.td-banner');
+    const qEl = root.querySelector('.arc-q'), ansEl = root.querySelector('.td-ans');
+    const hudC = root.querySelector('.td-coins b'), hudL = root.querySelector('.td-lives b'), hudW = root.querySelector('.td-wave b'), hudP = root.querySelector('.td-power b'), pbar = root.querySelector('.td-pbar i');
+    let W = 0, H = 0, k = 1, dpr = 1, raf = 0, last = 0, paused = false, dead = false, msgT = 0, bannerT = 0;
+    /* Music: the subject's game track, the same one live games play. Each device remembers mute. */
+    const MUTE = 'quizapp.tdMuted', muteBtn = root.querySelector('.td-mute');
+    let muted = false; try { muted = localStorage.getItem(MUTE) === '1'; } catch (e) {}
+    const song = new Audio((window.THEME && THEME.music && THEME.music(THEME.current, 'game')) || 'assets/music/classic.mp3');
+    song.loop = true; song.volume = 0.35;
+    song.addEventListener('error', () => { if (!/classic\.mp3$/.test(song.src)) { song.src = 'assets/music/classic.mp3'; if (!muted && !paused) song.play().catch(() => {}); } });
+    const tune = () => { muteBtn.setAttribute('aria-pressed', String(muted)); muteBtn.textContent = muted ? '♪ off' : '♪'; muteBtn.classList.toggle('off', muted); if (muted || paused || dead) song.pause(); else song.play().catch(() => {}); };
+    muteBtn.addEventListener('click', () => { muted = !muted; try { localStorage.setItem(MUTE, muted ? '1' : '0'); } catch (e) {} tune(); });
+    // Browsers only start sound after a tap: try now, and again on the first tap or key
+    const kick = () => { tune(); document.removeEventListener('pointerdown', kick); document.removeEventListener('keydown', kick); };
+    document.addEventListener('pointerdown', kick); document.addEventListener('keydown', kick);
+    const S = {
+      q: null, waiting: false, coins: TD.START_COINS, lives: TD.LIVES, power: TD.POWER_PER, streak: 0,
+      wave: 0, spawnLeft: [], spawnT: 0, gap: 3, enemies: [], towers: PADS.map(() => null), shots: [], pops: [], t: 0, fell: 0
+    };
+    // Path lengths, so an enemy's place is one number: how far it has walked
+    const segs = []; let total = 0;
+    for (let i = 1; i < PATH.length; i++) { const [x1, y1] = PATH[i - 1], [x2, y2] = PATH[i], len = Math.hypot(x2 - x1, y2 - y1); segs.push({ x1, y1, x2, y2, len, at: total }); total += len; }
+    const posAt = d => { for (const s of segs) if (d <= s.at + s.len) { const f = (d - s.at) / s.len; return { x: s.x1 + (s.x2 - s.x1) * f, y: s.y1 + (s.y2 - s.y1) * f, dx: s.x2 - s.x1 }; } const s = segs[segs.length - 1]; return { x: s.x2, y: s.y2, dx: 1 }; };
+
+    function size() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const full = root.clientWidth;
+      const top = field.getBoundingClientRect().top + window.scrollY, below = root.querySelector('.td-qa').offsetHeight + 60;
+      const avail = Math.max(window.innerHeight * 0.5, window.innerHeight - Math.min(top, window.innerHeight * 0.4) - below);
+      H = Math.round(Math.max(200, Math.min(full * MH / MW, avail)));
+      // The field takes the map's own shape, so there are no empty bands at the sides
+      W = Math.round(Math.min(full, H * MW / MH));
+      field.style.width = W + 'px'; field.style.marginInline = 'auto';
+      k = Math.min(W / MW, H / MH);
+      field.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    }
+    const ox = () => (W - MW * k) / 2, oy = () => (H - MH * k) / 2;
+    const toMap = (cx, cy) => ({ x: (cx - ox()) / k, y: (cy - oy()) / k });
+    const toScreen = (x, y) => ({ x: ox() + x * k, y: oy() + y * k });
+
+    function hud() {
+      hudC.textContent = S.coins; hudL.textContent = S.lives; hudW.textContent = Math.max(1, S.wave);
+      hudP.textContent = Math.ceil(S.power) + 's'; pbar.style.width = (100 * S.power / TD.POWER_MAX) + '%';
+      root.classList.toggle('td-off', S.power <= 0);
+    }
+    function say(html, good, ms) { msg.className = 'arc-msg show ' + (good ? 'good' : 'bad'); msg.innerHTML = html; clearTimeout(msgT); msgT = setTimeout(() => { msg.className = 'arc-msg'; }, ms || 1300); }
+    function shout(text, ms) { banner.textContent = text; banner.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('show'), ms || 1800); }
+
+    /* Waves: more invaders each wave, tougher ones from wave 2, a big one every fifth wave */
+    function nextWave() {
+      S.wave++;
+      const n = S.wave, list = [];
+      for (let i = 0; i < 5 + 2 * n; i++) list.push(0);
+      for (let i = 0; i < Math.floor((n - 1) * 1.2); i++) list.splice(2 + Math.floor(Math.random() * list.length), 0, 1);
+      if (n % 5 === 0) for (let i = 0; i < n / 5; i++) list.push(2);
+      S.spawnLeft = list; S.spawnT = 0.5; S.gap = Math.max(0.45, 1.05 - n * 0.04);
+      shout(`Wave ${n}${n % 5 === 0 ? ': here comes ' + T.enemies[2] + '!' : ''}`);
+    }
+    function spawn(type) {
+      const e = TD.ENEMIES[type], hp = Math.round(e.hp * (1 + 0.16 * (S.wave - 1)));
+      S.enemies.push({ type, d: 0, hp, max: hp, speed: e.speed * (1 + Math.min(0.4, S.wave * 0.02)), slowT: 0, bob: Math.random() * 6 });
+    }
+    function lose(e) {
+      S.lives -= TD.ENEMIES[e.type].lives;
+      if (S.lives <= 0) {
+        // The walls fall: clear the road, rebuild and try the wave again. Towers stay.
+        S.enemies = []; S.shots = []; S.spawnLeft = []; S.lives = TD.LIVES; S.wave = Math.max(0, S.wave - 1); S.fell++; S.gap = 3; S.power = Math.max(S.power, TD.POWER_PER);
+        shout(W < 560 ? 'They broke through! Rebuilding…' : `They broke through to ${T.name}! Rebuilding: keep answering to hold them off`, 2600);
+        S.spawnT = 3.5;
+      }
+    }
+    function stats(t) {
+      const b = TD.TOWERS[t.type], lv = t.level - 1;
+      return { range: b.range * (1 + 0.12 * lv), rate: b.rate * (1 + 0.25 * lv), dmg: b.dmg * (1 + 0.7 * lv), splash: b.splash, slow: b.slow ? Math.min(0.7, b.slow + 0.08 * lv) : 0 };
+    }
+    const upCost = t => Math.round(TD.TOWERS[t.type].cost * 0.8 * t.level);
+
+    function step(dt) {
+      S.t += dt;
+      // Spawning
+      if (!S.spawnLeft.length && !S.enemies.length) { S.gap -= dt; if (S.gap <= 0) nextWave(); }
+      else if (S.spawnLeft.length) { S.spawnT -= dt; if (S.spawnT <= 0) { spawn(S.spawnLeft.shift()); S.spawnT = S.gap; } }
+      // Power drains only while invaders are on the road
+      if (S.enemies.length) S.power = Math.max(0, S.power - dt);
+      // Invaders walk
+      for (const e of S.enemies) {
+        e.slowT = Math.max(0, e.slowT - dt);
+        e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * dt;
+        if (e.d >= total) { e.gone = true; lose(e); }
+      }
+      // Towers fire while powered
+      if (S.power > 0) S.towers.forEach((t, i) => {
+        if (!t) return;
+        t.cd -= dt; if (t.cd > 0) return;
+        const st = stats(t), [px, py] = PADS[i];
+        const inRange = S.enemies.filter(e => !e.gone && e.hp > 0 && (p => Math.hypot(p.x - px, p.y - py) <= st.range)(posAt(e.d)));
+        if (!inRange.length) return;
+        t.cd = 1 / st.rate; t.fire = 0.25;
+        const b = TD.TOWERS[t.type];
+        if (b.kind === 'pulse') { inRange.forEach(e => { e.slowT = 1.6; e.slowF = st.slow; }); S.pops.push({ x: px, y: py, r: st.range, t: 0.5, max: 0.5, ring: true }); return; }
+        const tgt = inRange.reduce((a, e) => (e.d > a.d ? e : a));  // the one furthest along
+        const p = posAt(tgt.d);
+        t.face = p.x < px ? -1 : 1;
+        S.shots.push({ x: px, y: py - 30, tgt, tx: p.x, ty: p.y, speed: b.kind === 'lob' ? 420 : 720, dmg: st.dmg, splash: st.splash, kind: b.kind, sx: px, sy: py - 30 });
+      });
+      // Shots fly
+      for (const s of S.shots) {
+        if (!s.tgt.gone && s.tgt.hp > 0) { const p = posAt(s.tgt.d); s.tx = p.x; s.ty = p.y; }
+        const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy), mv = s.speed * dt;
+        if (dist <= mv) {
+          s.done = true;
+          const hit = e => { e.hp -= s.dmg; if (e.hp <= 0 && !e.gone) { e.gone = true; S.pops.push({ x: posAt(e.d).x, y: posAt(e.d).y, t: 0.4, max: 0.4 }); } };
+          if (s.splash) { S.enemies.forEach(e => { const p = posAt(e.d); if (Math.hypot(p.x - s.tx, p.y - s.ty) <= s.splash) hit(e); }); S.pops.push({ x: s.tx, y: s.ty, r: s.splash, t: 0.35, max: 0.35, ring: true, boom: true }); }
+          else if (!s.tgt.gone) hit(s.tgt);
+        } else { s.x += dx / dist * mv; s.y += dy / dist * mv; }
+      }
+      S.shots = S.shots.filter(s => !s.done);
+      S.enemies = S.enemies.filter(e => !e.gone);
+      S.towers.forEach(t => { if (t) t.fire = Math.max(0, t.fire - dt); });
+      S.pops.forEach(p => { p.t -= dt; }); S.pops = S.pops.filter(p => p.t > 0);
+    }
+
+    function sprite(name, x, y, h, flip, alpha) {
+      const im = art(name);
+      if (!im) return false;
+      const w = h * im.naturalWidth / im.naturalHeight;
+      ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore(); return true;
+    }
+    // Grass tufts, flowers and stones, scattered once (away from the road and the stone bases)
+    const deco = [];
+    (function () {
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const nearRoad = (x, y) => segs.some(sg => { const t = Math.max(0, Math.min(1, ((x - sg.x1) * (sg.x2 - sg.x1) + (y - sg.y1) * (sg.y2 - sg.y1)) / (sg.len * sg.len))); return Math.hypot(x - (sg.x1 + t * (sg.x2 - sg.x1)), y - (sg.y1 + t * (sg.y2 - sg.y1))) < 46; });
+      for (let i = 0; i < 140; i++) {
+        const x = rnd() * MW, y = rnd() * MH;
+        if (nearRoad(x, y) || PADS.some(([px, py]) => Math.hypot(px - x, py - y) < 44)) continue;
+        deco.push({ x, y, kind: rnd() < 0.7 ? 'tuft' : rnd() < 0.6 ? 'flower' : 'stone', c: Math.floor(rnd() * 3), s: 0.7 + rnd() * 0.6 });
+      }
+    })();
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = T.ground2; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(ox(), oy()); ctx.scale(k, k);
+      // Ground
+      const mapIm = T.path && art('td-' + th + '-map');
+      if (mapIm) { ctx.drawImage(mapIm, 0, 0, MW, MH); }
+      else {
+      const gim = art('td-' + th + '-ground');
+      if (gim) { ctx.fillStyle = ctx.createPattern(gim, 'repeat'); ctx.fillRect(0, 0, MW, MH); }
+      else { ctx.fillStyle = T.ground; ctx.fillRect(0, 0, MW, MH); }
+      for (const d of deco) {
+        if (d.kind === 'tuft') { ctx.strokeStyle = 'rgba(40,80,20,.28)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let j = -1; j <= 1; j++) { ctx.moveTo(d.x + j * 4 * d.s, d.y); ctx.lineTo(d.x + j * 7 * d.s, d.y - 9 * d.s); } ctx.stroke(); }
+        else if (d.kind === 'flower') { ctx.fillStyle = ['#fff6d6', '#f7b2c4', '#f2d16b'][d.c]; for (let j = 0; j < 5; j++) { const a = j * 1.2566; ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * 3.2 * d.s, d.y + Math.sin(a) * 3.2 * d.s, 2.4 * d.s, 0, 7); ctx.fill(); } ctx.fillStyle = '#d9902b'; ctx.beginPath(); ctx.arc(d.x, d.y, 1.8 * d.s, 0, 7); ctx.fill(); }
+        else { ctx.fillStyle = 'rgba(120,110,95,.45)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, 7 * d.s, 4.5 * d.s, 0.3, 0, 7); ctx.fill(); }
+      }
+      // Road
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      const road = () => { ctx.beginPath(); PATH.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
+      ctx.strokeStyle = T.edge; ctx.lineWidth = 64; road();
+      ctx.strokeStyle = T.road; ctx.lineWidth = 52; road();
+      ctx.setLineDash([2, 22]); ctx.strokeStyle = 'rgba(0,0,0,.10)'; ctx.lineWidth = 6; road(); ctx.setLineDash([]);
+      // What the invaders are after, at the end of the road
+      const end = PATH[PATH.length - 1];
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(end[0], end[1] + 6, 40, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '62px system-ui, "Apple Color Emoji", "Segoe UI Emoji"'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(T.goal, end[0], end[1] + 10);
+      }
+      // Pads and towers (back to front)
+      const order = PADS.map((p, i) => i).sort((a, b) => PADS[a][1] - PADS[b][1]);
+      for (const i of order) {
+        const [x, y] = PADS[i], t = S.towers[i];
+        if (!mapIm) {
+          ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 36, 13, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = t ? '#b8ad9a' : '#cfc5b3'; ctx.strokeStyle = '#7d7262'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(x, y, 34, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (!t) {
+          const pulse = 0.55 + 0.25 * Math.sin(S.t * 3 + i);
+          ctx.strokeStyle = `rgba(255,255,255,${pulse})`; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.ellipse(x, y, 30, 15, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (!t) {
+          ctx.fillStyle = S.coins >= TD.TOWERS[0].cost ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.45)';
+          ctx.font = '800 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4; ctx.strokeText('+', x, y - 1); ctx.fillText('+', x, y - 1);
+          continue;
+        }
+        if (menu.dataset.pad == i) { const st = stats(t); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, st.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        const off = S.power <= 0, kick = t.fire > 0 ? 1 + t.fire * 0.25 : 1, h = (mapIm ? 80 : 92) * (1 + 0.08 * (t.level - 1));
+        if (!sprite(`td-${th}-t${t.type}`, x, y + 6, h * kick, t.face < 0, off ? 0.55 : 1)) {
+          ctx.fillStyle = ['#7a5230', '#6b6b6b', '#e8e2d0'][t.type]; ctx.fillRect(x - 18, y - 60, 36, 60);
+        }
+        // Level pips
+        for (let l = 0; l < t.level; l++) { ctx.fillStyle = '#f2c94c'; ctx.strokeStyle = '#7a5a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - (t.level - 1) * 9 + l * 18, y + 22, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        if (off) { ctx.font = '700 22px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 4; const z = 'z z'; ctx.strokeText(z, x + 26, y - h + 6 - (S.t * 8 % 10)); ctx.fillText(z, x + 26, y - h + 6 - (S.t * 8 % 10)); }
+      }
+      // Invaders
+      const es = S.enemies.slice().sort((a, b) => posAt(a.d).y - posAt(b.d).y);
+      for (const e of es) {
+        const p = posAt(e.d), sz = TD.ENEMIES[e.type].size, bob = Math.abs(Math.sin(S.t * 8 + e.bob)) * 4;
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, sz * 0.32, 7, 0, 0, Math.PI * 2); ctx.fill();
+        if (e.slowT > 0) { ctx.fillStyle = 'rgba(120,180,255,.35)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, sz * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill(); }
+        if (!sprite(`td-${th}-e${e.type}`, p.x, p.y + 12 - bob, sz, p.dx < 0)) { ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(p.x, p.y - sz / 3 - bob, sz / 3, 0, Math.PI * 2); ctx.fill(); }
+        if (e.hp < e.max) { const w = sz * 0.6; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(p.x - w / 2, p.y - sz - 6, w, 7); ctx.fillStyle = e.hp / e.max > 0.4 ? '#3cb371' : '#e74c3c'; ctx.fillRect(p.x - w / 2 + 1, p.y - sz - 5, (w - 2) * Math.max(0, e.hp / e.max), 5); }
+      }
+      // Shots
+      for (const s of S.shots) {
+        if (s.kind === 'lob') {
+          const f = 1 - Math.min(1, Math.hypot(s.tx - s.x, s.ty - s.y) / Math.max(1, Math.hypot(s.tx - s.sx, s.ty - s.sy))), lift = Math.sin(f * Math.PI) * 60;
+          ctx.fillStyle = T.lob; ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y - lift, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else {
+          const a = Math.atan2(s.ty - s.y, s.tx - s.x);
+          ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a); ctx.strokeStyle = T.shot; ctx.lineWidth = th === 'french' ? 7 : 3; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke(); ctx.restore();
+        }
+      }
+      // Bursts
+      for (const p of S.pops) {
+        const f = p.t / p.max;
+        if (p.ring) { ctx.strokeStyle = p.boom ? `rgba(255,170,60,${f})` : `rgba(140,200,255,${f})`; ctx.lineWidth = p.boom ? 8 : 5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.1 - f * 0.5), 0, Math.PI * 2); ctx.stroke(); }
+        else { ctx.fillStyle = `rgba(255,255,255,${f})`; for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * (1 - f) * 30, p.y - 20 + Math.sin(a) * (1 - f) * 30, 5, 0, Math.PI * 2); ctx.fill(); } }
+      }
+      ctx.restore();
+    }
+
+    function frame(t) {
+      if (dead) return;
+      const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+      if (!paused) step(dt);
+      draw(); hud();
+      raf = requestAnimationFrame(frame);
+    }
+
+    /* Building and upgrading */
+    function closeMenu() { menu.hidden = true; delete menu.dataset.pad; }
+    function openMenu(i) {
+      const t = S.towers[i], [x, y] = PADS[i], p = toScreen(x, y);
+      menu.dataset.pad = i;
+      menu.innerHTML = t
+        ? `<b>${esc(T.towers[t.type])} · level ${t.level}</b>${t.level < 3 ? `<button class="btn primary" data-up="${i}" ${S.coins < upCost(t) ? 'disabled' : ''}>Upgrade · 🪙 ${upCost(t)}</button>` : '<span class="hint">Fully upgraded</span>'}<button class="btn" data-close>Close</button>`
+        : `<b>Build</b>${TD.TOWERS.map((b, j) => `<button class="btn td-build" data-build="${j}" data-pad="${i}" ${S.coins < b.cost ? 'disabled' : ''}><span class="td-bimg" style="background-image:url('${esc((window.GAME_ART && window.GAME_ART['td-' + th + '-t' + j]) || 'assets/games/td-' + th + '-t' + j + '.webp')}')"></span><span>${esc(T.towers[j])}<small>${['Quick shots at one invader', 'Slow, hits a whole group', 'Slows invaders down'][j]}</small></span><b>🪙 ${b.cost}</b></button>`).join('')}<button class="btn" data-close>Close</button>`;
+      menu.hidden = false;
+      const mw = menu.offsetWidth, mh = menu.offsetHeight;
+      menu.style.left = Math.max(4, Math.min(W - mw - 4, p.x - mw / 2)) + 'px';
+      menu.style.top = Math.max(4, Math.min(H - mh - 4, p.y + 24 > H - mh ? p.y - mh - 20 : p.y + 24)) + 'px';
+    }
+    menu.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.close != null) return closeMenu();
+      if (b.dataset.build != null) { const j = +b.dataset.build, i = +b.dataset.pad; if (S.coins < TD.TOWERS[j].cost || S.towers[i]) return; S.coins -= TD.TOWERS[j].cost; S.towers[i] = { type: j, level: 1, cd: 0, fire: 0, face: 1 }; closeMenu(); return; }
+      if (b.dataset.up != null) { const i = +b.dataset.up, t = S.towers[i]; if (!t || t.level >= 3 || S.coins < upCost(t)) return; S.coins -= upCost(t); t.level++; openMenu(i); }
+    });
+    cv.addEventListener('click', e => {
+      const r = cv.getBoundingClientRect(), m = toMap(e.clientX - r.left, e.clientY - r.top);
+      let best = -1, bd = 70;
+      PADS.forEach(([x, y], i) => { const d = Math.hypot(x - m.x, (y - 30) - m.y); if (d < bd) { bd = d; best = i; } });
+      if (best < 0 || menu.dataset.pad == best) return closeMenu();
+      openMenu(best);
+    });
+
+    /* Questions: always on screen under the map */
+    function pick(j) {
+      if (S.waiting || paused || !S.q) return;
+      S.waiting = true;
+      [...ansEl.children].forEach((b, i) => b.classList.toggle('picked', i === j));
+      opts.onPick(j);
+    }
+    ansEl.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) pick(+b.dataset.i); });
+    const onKey = e => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || dead || e.type !== 'keydown') return;
+      const n = +e.key;
+      if (n >= 1 && n <= 4 && S.q && n <= S.q.answers.length) { e.preventDefault(); pick(n - 1); }
+      if (e.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('keydown', onKey);
+    const ro = new ResizeObserver(() => { size(); if (!menu.hidden) openMenu(+menu.dataset.pad); }); ro.observe(root);
+    size(); hud(); raf = requestAnimationFrame(frame); tune();
+    shout(W < 560 ? `Defend ${T.name}!` : `Defend ${T.name}! Answer questions to power your towers`, 2600);
+
+    return {
+      question(q) {
+        S.q = q; S.waiting = false;
+        qEl.innerHTML = L.qHTML(q);
+        ansEl.className = 'answers td-ans' + (L.hasImgAnswers && L.hasImgAnswers(q) ? ' pics' : '');
+        ansEl.innerHTML = q.answers.map((a, j) => `<button class="ans a${j}" data-i="${j}"><span class="key">${THEME.keyLabel(j)}</span><span>${L.ansHTML(a)}</span></button>`).join('');
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([qEl, ansEl]).catch(() => {});
+      },
+      result(r) {
+        [...ansEl.children].forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === r.correctIndex); b.classList.toggle('wrong', !r.right && j === r.choice); b.classList.toggle('dim', j !== r.correctIndex && !(j === r.choice)); });
+        if (r.right) {
+          S.streak++;
+          const bonus = Math.min(4, S.streak - 1) * 5, coins = TD.COINS + bonus;
+          S.coins += coins; S.power = Math.min(TD.POWER_MAX, S.power + TD.POWER_PER);
+          say(`<b>Correct! +${coins} 🪙</b><span>Towers powered for ${TD.POWER_PER} more seconds${bonus ? ' · streak bonus' : ''}</span>`, true, 900);
+        } else {
+          S.streak = 0;
+          say(`<b>Not quite</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>`, false, Math.max(1700, r.lockMs || 0));
+        }
+        if (!menu.hidden) openMenu(+menu.dataset.pad);
+      },
+      pause(on) { paused = !!on; },
+      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(msgT); clearTimeout(bannerT); document.removeEventListener('keydown', onKey); el.innerHTML = ''; },
+      _state: S,
+      _pad(i) { const r = cv.getBoundingClientRect(), p = toScreen(PADS[i][0], PADS[i][1] - 30); return [r.left + p.x, r.top + p.y]; }
     };
   }
 

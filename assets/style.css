@@ -1,16 +1,18 @@
 /* Layout: teacher library (folder rail + set grid) → set editor (stacked question cards with live maths preview) → pupil-view play screen (HUD bar + one big question card) */
 :root{
-  /* Ludgrove: navy and white, the look of every page until a subject takes over */
-  --paper:#f3efe6; --surface:#fbfaf6; --sunk:#e8e2d6; --line:#d6cebf;
-  --ink:#0b1b3f; --muted:#56617c;
-  --accent:#002664; --accent-deep:#001843; --on-accent:#ffffff;
-  --good:#16936b; --good-soft:#d8f3e8; --bad:#c7392b; --bad-soft:#fbe1da;
-  --a1:#b5372e; --a2:#1f5fae; --a3:#1f8a5c; --a4:#6d4aa8;
-  --display:"Libre Baskerville", Georgia, "Times New Roman", serif;
+  /* House look: imperial purple and gold on ivory, the look of every page until a subject takes over.
+     Chunky, friendly game controls with a Roman wordmark. */
+  --paper:#f7f4ee; --surface:#ffffff; --sunk:#efeaf5; --line:#e0d8ea;
+  --ink:#1e1838; --muted:#645d7a;
+  --accent:#4a2c8f; --accent-deep:#33196b; --on-accent:#ffffff;
+  --gold:#f2b632; --gold-deep:#c98d0e;
+  --good:#1f9a5a; --good-soft:#d9f3e4; --bad:#d93a3a; --bad-soft:#fde0dd;
+  --a1:#e0333f; --a2:#2d6cd2; --a3:#cf8a00; --a4:#24914a;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   --mono:"JetBrains Mono", Consolas, "Courier New", monospace;
   --question:var(--display);
-  --r:10px; --r-lg:16px; --btn-r:8px;
+  --r:14px; --r-lg:22px; --btn-r:12px;
   --water-top:#e3f3fc; --water-bottom:#b8def3; --wave:#9fd0ec;
   color-scheme:light;
 }
@@ -81,7 +83,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mark{font-family:var(--display);font-weight:700;font-size:28px;display:flex}
 .mark{align-items:center;gap:.35em;letter-spacing:0}
 /* the crest is white, so it sits on a navy tile */
-.mark .crest{height:1.5em;width:1.5em;object-fit:contain;display:block;background:#002664;border-radius:.3em;padding:.22em}
+.mark .crest{height:1.5em;width:1.5em;object-fit:contain;display:block;background:var(--accent);border-radius:.3em;padding:.22em}
 .school{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.28em;text-transform:uppercase;color:var(--muted)}
 .chip{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
 .top .note{margin-left:auto;font-size:13px;color:var(--muted);max-width:42ch}
@@ -441,12 +443,45 @@ button.lb-name:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .note-ok{background:var(--good-soft);margin-bottom:16px}
 .tbl td .confirm{display:inline-flex;text-align:left}
 
-/* ---------- Home pages (Ludgrove) ---------- */
-:root:not([data-subject]) body{background:linear-gradient(180deg,var(--accent) 0,var(--accent) 6px,var(--paper) 6px) no-repeat,var(--paper)}
-:root:not([data-subject]) .gate{background:radial-gradient(900px 420px at 50% 0,rgba(0,38,100,.10),transparent 70%)}
-:root:not([data-subject]) .gate-card{border-top:4px solid var(--accent);box-shadow:0 18px 40px rgba(0,38,100,.10)}
+/* ---------- Home pages (house look) ---------- */
+/* A purple and gold band across the top, soft glows and a faint laurel pattern over the ivory */
+:root:not([data-subject]) body{background:
+  linear-gradient(90deg,var(--accent) 0 78%,var(--gold) 78%) top/100% 6px no-repeat,
+  radial-gradient(1100px 520px at 12% -8%,rgba(74,44,143,.10),transparent 60%),
+  radial-gradient(900px 480px at 100% 110%,rgba(242,182,50,.14),transparent 60%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%234a2c8f' stroke-opacity='.035' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M30 44c-8-4-12-12-10-22 9 3 13 11 10 22zM30 44c8-4 12-12 10-22-9 3-13 11-10 22zM30 44v14'/%3E%3Cpath d='M90 104c-8-4-12-12-10-22 9 3 13 11 10 22zM90 104c8-4 12-12 10-22-9 3-13 11-10 22zM90 104v14'/%3E%3C/g%3E%3C/svg%3E") 0 0/120px 120px,
+  var(--paper) fixed}
+:root:not([data-subject]) .mark{font-family:"Cinzel",Georgia,serif;font-weight:900;letter-spacing:.06em;color:var(--accent)}
+:root:not([data-subject]) .mark-name::after{content:"";display:inline-block;width:.32em;height:.32em;margin-left:.12em;border-radius:50%;background:var(--gold);vertical-align:.08em}
+:root:not([data-subject]) h1,:root:not([data-subject]) h2{font-weight:800;letter-spacing:-.01em}
+:root:not([data-subject]) .gate{background:transparent}
+:root:not([data-subject]) .gate-card{border:0;box-shadow:0 2px 0 var(--line),0 24px 60px rgba(74,44,143,.14);position:relative;overflow:hidden}
+:root:not([data-subject]) .gate-card::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(90deg,var(--accent) 0 78%,var(--gold) 78%)}
 :root:not([data-subject]) .gate-card .mark{flex-direction:column;align-items:flex-start;gap:10px}
 :root:not([data-subject]) .gate-card .mark .crest{height:92px;width:92px;padding:16px;border-radius:14px}
+/* Chunky game buttons: a solid edge underneath that presses down */
+:root:not([data-subject]) .btn{border-width:2px;box-shadow:0 3px 0 var(--line);transition:transform .08s,box-shadow .08s,filter .15s}
+:root:not([data-subject]) .btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+:root:not([data-subject]) .btn.primary{box-shadow:0 4px 0 var(--accent-deep)}
+:root:not([data-subject]) .btn.primary:active:not(:disabled){box-shadow:0 1px 0 var(--accent-deep)}
+:root:not([data-subject]) .btn.ghost{box-shadow:none;border-color:transparent}
+:root:not([data-subject]) .btn.big-go{background:var(--gold);border-color:var(--gold);color:#2a1c00;box-shadow:0 5px 0 var(--gold-deep)}
+:root:not([data-subject]) .card,:root:not([data-subject]) .stage,:root:not([data-subject]) .import,:root:not([data-subject]) .q{border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+:root:not([data-subject]) .card{transition:transform .12s,box-shadow .12s}
+:root:not([data-subject]) .card:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--line),0 14px 30px rgba(74,44,143,.10)}
+:root:not([data-subject]) .ans{box-shadow:inset 0 -6px 0 rgba(0,0,0,.2);font-family:var(--display);font-weight:800}
+:root:not([data-subject]) .ans .key{border-radius:8px;background:rgba(255,255,255,.25)}
+:root:not([data-subject]) .chip{background:var(--sunk);border-color:transparent;color:var(--accent)}
+:root:not([data-subject]) .fold.on{background:var(--surface);box-shadow:0 0 0 2px var(--accent) inset}
+:root:not([data-subject]) .fold .ic{background:var(--gold)}
+:root:not([data-subject]) .qlabel,:root:not([data-subject]) .stat .k{color:var(--accent)}
+:root:not([data-subject]) .stat{border-width:2px;box-shadow:0 3px 0 var(--line)}
+:root:not([data-subject]) .join-code{background:var(--accent);color:#fff;box-shadow:0 6px 0 var(--accent-deep);border-radius:var(--r-lg)}
+:root:not([data-subject]) .lb-row.top1{background:color-mix(in srgb,var(--gold) 26%,transparent)}
+:root:not([data-subject]) .pod1{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 22%,var(--surface))}
+:root:not([data-subject]) .flames i.on{background:var(--gold)}
+:root:not([data-subject]) input.in,:root:not([data-subject]) select,:root:not([data-subject]) .in{border-width:2px;border-radius:12px}
+:root:not([data-subject]) input.in:focus,:root:not([data-subject]) select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 4px rgba(74,44,143,.15)}
 .gate-card .school{margin-bottom:-10px}
 .chip.subj,.tag-chip.subj{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .tag-chip.subj:hover{color:var(--on-accent);filter:brightness(1.15)}
@@ -474,7 +509,7 @@ button.lb-name:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .lx-wave.to-french{--w1:#0055a4;--w2:#ffffff;--w3:#e1352b;--w4:#14213d}
 .lx-wave.to-geography{--w1:#c98a2b;--w2:#1f5f4a;--w3:#e9eee1;--w4:#2f7fb5}
 .lx-wave.to-history{--w1:#b8892b;--w2:#5b2a4a;--w3:#efe6d2;--w4:#2a1f17}
-.lx-wave.to-home{--w1:#002664;--w2:#ffffff;--w3:#dbe6f6;--w4:#0a3a86}
+.lx-wave.to-home{--w1:#4a2c8f;--w2:#ffffff;--w3:#f2b632;--w4:#33196b}
 .takeover-banner,.takeover-veil{position:fixed;inset:0;z-index:300;pointer-events:none;display:grid;place-items:center}
 .takeover-banner span{display:inline-block;padding:.5em 1.1em;font-size:clamp(28px,6vw,72px);line-height:1;white-space:nowrap;
   opacity:0;transform:translateY(10px);transition:opacity .38s ease,transform .38s cubic-bezier(.2,.8,.2,1)}
@@ -484,8 +519,8 @@ button.lb-name:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   border:2px solid #b8892b;box-shadow:inset 0 0 0 5px #fbf7ee,inset 0 0 0 6px #b8892b,0 18px 50px rgba(42,26,18,.25)}
 .takeover-banner.to-french span{font-family:"Playfair Display",Georgia,serif;font-weight:700;color:#14213d;background:#fff;border-radius:999px;
   box-shadow:inset 0 -6px 0 #e1352b,inset 0 -12px 0 #fff,inset 0 -18px 0 #0055a4,0 18px 50px rgba(20,33,61,.22);padding-bottom:.7em}
-.takeover-banner.to-home span{font-family:"Libre Baskerville",Georgia,serif;font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:clamp(20px,3.5vw,40px);
-  color:#fff;background:#002664;border-radius:10px;box-shadow:0 18px 50px rgba(0,38,100,.3)}
+.takeover-banner.to-home span{font-family:"Cinzel",Georgia,serif;font-weight:900;letter-spacing:.16em;text-transform:uppercase;font-size:clamp(20px,3.5vw,40px);
+  color:#fff;background:#4a2c8f;border-radius:16px;box-shadow:0 6px 0 #33196b,0 18px 50px rgba(74,44,143,.3)}
 .takeover-veil{opacity:0;transform:scale(.96);transition:opacity .52s cubic-bezier(.4,0,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
 .takeover-veil.is-in{opacity:1;transform:none}
 .takeover-veil:not(.is-in){transition-duration:.62s,.62s}
@@ -493,7 +528,7 @@ button.lb-name:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .takeover-veil.to-french{background:radial-gradient(circle at 50% 50%,#ffffff 0,#f6f1e6 60%,#ece6d8 100%)}
 .takeover-veil.to-geography{background:radial-gradient(circle at 50% 50%,#fbfcf8 0,#e9eee1 60%,#dce3d1 100%)}
 .takeover-veil.to-history{background:radial-gradient(circle at 50% 50%,#fbf7ec 0,#efe6d2 60%,#e3d8bf 100%)}
-.takeover-veil.to-home{background:radial-gradient(circle at 50% 50%,#fbfaf6 0,#f3efe6 60%,#e8e2d6 100%)}
+.takeover-veil.to-home{background:radial-gradient(circle at 50% 50%,#ffffff 0,#f7f4ee 60%,#efeaf5 100%)}
 .takeover-banner{z-index:301}
 @media (prefers-reduced-motion: reduce){.takeover-banner,.takeover-veil{display:none}}
 :root[data-subject] .mark .crest,:root[data-subject] .school{display:none}
@@ -642,7 +677,7 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
   .wrap.play .answers.pics .ans-img{max-height:78px}
 }
 
-/* Guided tour (after the Ludgrove Division Screen) */
+/* Guided tour */
 .help-btn{width:34px;height:34px;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:50%;color:var(--ink);cursor:pointer;display:inline-grid;place-items:center;padding:0;vertical-align:middle}
 .help-btn:hover{border-color:var(--accent)}
 .help-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -652,7 +687,7 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 .tour-spot.hide{display:none}
 .tour-card{position:fixed;width:min(360px,86vw);background:#fbfaf7;color:#0b2140;border-radius:16px;padding:18px 20px 16px;box-shadow:0 22px 55px rgba(0,0,0,.45);transition:top .2s,left .2s;font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
 .tour-step{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#6b7c93;font-weight:700}
-.tour-card h4{font-family:"Libre Baskerville",Georgia,serif;font-size:20px;font-weight:700;margin:6px 0 8px;line-height:1.2}
+.tour-card h4{font-family:var(--display);font-size:20px;font-weight:700;margin:6px 0 8px;line-height:1.2}
 .tour-text{font-size:14.5px;line-height:1.5;color:#33415a;margin:0}
 .tour-row{display:flex;gap:8px;margin-top:16px}
 .tour-row .btn{padding:8px 14px;font-size:13.5px}
@@ -773,9 +808,6 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 @media (max-width:560px){.hang-key{width:29px;height:38px;font-size:15px}.ana-slot,.ana-tile{width:36px;height:44px;font-size:20px}}
 
 /* The hidden button for plain mode: there, but not noticeable */
-.hush{background:none;border:0;padding:0 2px;margin-left:2px;font:inherit;font-size:11px;color:var(--ink);opacity:.06;cursor:default}
-.hush:hover{opacity:.18}
-.unlock-panel{max-width:340px;display:flex;flex-direction:column;gap:10px}
 
 /* Matching games: Find the match, Matching pairs */
 .match-play{width:100%;display:flex;justify-content:center}
@@ -847,3 +879,34 @@ body.presenting .race:hover .present-exit,.present-exit:focus-visible{opacity:1}
 .cq-sum{font-size:20px;margin:0}
 .cq-over .review{text-align:left;width:min(760px,100%)}
 .cq-board .cls-timer b{right:auto;left:50%;transform:translateX(-50%)}
+
+/* Tower defence */
+.st-tower::before{content:"🏰"}
+.arc-tower{gap:8px}
+.td-hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700}
+.td-hud > span{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;display:inline-flex;gap:6px;align-items:center}
+.td-hud b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.td-power{flex:1;min-width:150px}
+.td-pbar{flex:1;height:10px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.td-pbar i{display:block;height:100%;background:linear-gradient(90deg,#f2c94c,#f2994a);border-radius:999px;transition:width .2s linear}
+.td-off .td-power{border-color:var(--bad);animation:tdPulse 1s ease-in-out infinite}
+@keyframes tdPulse{50%{box-shadow:0 0 0 4px rgba(199,57,43,.25)}}
+.td-field{border-radius:var(--r-lg)}
+.td-field .arc-msg{top:14%;transform:translate(-50%,0) scale(.92)}
+.td-field .arc-msg.show{transform:translate(-50%,0) scale(1)}
+.td-menu{position:absolute;z-index:3;background:var(--surface);color:var(--ink);border-radius:var(--r-lg);box-shadow:0 12px 30px rgba(0,0,0,.3);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:min(320px,92%)}
+.td-menu[hidden]{display:none}
+.td-menu > b{font-family:var(--display);padding:0 4px}
+.td-build{display:flex;align-items:center;gap:10px;text-align:left;justify-content:flex-start;padding:6px 10px}
+.td-build > span:nth-child(2){flex:1;display:flex;flex-direction:column;line-height:1.15}
+.td-build small{font-weight:400;font-size:12px;opacity:.75;text-transform:none;letter-spacing:0}
+.td-bimg{width:40px;height:40px;background:center/contain no-repeat;flex:none}
+.td-banner{position:absolute;left:50%;top:10px;transform:translate(-50%,-8px);opacity:0;pointer-events:none;background:rgba(20,20,20,.72);color:#fff;padding:6px 16px;border-radius:999px;font-weight:700;transition:opacity .2s,transform .2s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.td-banner.show{opacity:1;transform:translate(-50%,0)}
+.td-qa{display:flex;flex-direction:column;gap:8px}
+.td-ans{gap:8px}
+.td-ans .ans{min-height:58px;padding:10px 14px;font-size:clamp(16px,2.2vw,21px)}
+.td-ans .ans.picked{outline:4px solid var(--ink);outline-offset:2px}
+@media (max-width:540px){.td-ans{grid-template-columns:1fr 1fr}.td-ans .ans{min-height:52px}}
+.td-mute{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.td-mute.off{color:var(--muted);text-decoration:line-through}

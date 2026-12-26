@@ -95,7 +95,7 @@ const T = window.THEME = {
 
     const wait = ms => new Promise(r => setTimeout(r, ms));
     // Load the new look's fonts first, so text doesn't change shape partway through
-    const face = s === 'latin' ? 'Cinzel' : s === 'french' ? '"Playfair Display"' : s === 'geography' ? 'Bitter' : s === 'history' ? 'Alegreya' : '"Libre Baskerville"';
+    const face = s === 'latin' ? 'Cinzel' : s === 'french' ? '"Playfair Display"' : s === 'geography' ? 'Bitter' : s === 'history' ? 'Alegreya' : 'Cinzel';
     const fonts = document.fonts ? Promise.all([document.fonts.load(`700 48px ${face}`), document.fonts.load(`700 32px ${face}`)]) : null;
     const fontReady = Promise.race([fonts, wait(700)]).catch(() => {});
 
