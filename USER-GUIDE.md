@@ -158,6 +158,10 @@ Crosswords and word searches drop accents and macrons from the grid and leave ou
 
 On the results screen, click **🖨 Weakness sheets**. Each boy gets a page in the subject's look, with the name he joined with at the top and the questions he got wrong, each with a line to write the answer (or the choices to circle, if the answers are pictures). Choose **Every question he got wrong** or **Only questions still wrong at his last try**. The answers for every boy go on the last page unless you untick that box. Click **Print or save as PDF**, then choose Save as PDF in the print box for one file with a page per boy, ready to print and hand out. Boys with nothing to practise get no page; the panel names them.
 
+### Revision homework from mistakes
+
+On a live game's results screen, click **📝 Revision homework from mistakes**. Ludus makes a new set of every question anyone got wrong, the most-missed first, and a homework code for it, due in a week. The code shows on the results screen; the set (tagged Revision) and the assignment appear in your library, where you can edit the questions, change the due date or print slips. The same button sits on an assignment's results page and works from the pupils' homework plays.
+
 ## Assignments and revision folders
 
 Pupils can also play on their own, outside lessons, and you see how they get on.
@@ -198,7 +202,7 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 
 **Live games:** pupils' names, answers and scores are held only on the teacher's laptop, and are never saved online. The browser keeps the last game for up to 3 hours so a closed tab can be reopened, then wipes it. They pass through the live-game service in transit without being stored. The only data stored online is teacher accounts and the question sets and folders teachers make. Download the results before closing the tab if you want to keep them.
 
-**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Deleting an assignment deletes its plays.
+**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Deleting an assignment deletes its plays, and every play is deleted automatically a year after it happens (run `supabase/cleanup.sql` once in the Supabase SQL editor to switch this on).
 
 ## Le Petit Bistro (French restaurant game)
 

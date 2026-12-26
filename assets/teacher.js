@@ -94,13 +94,7 @@ async function flushAll() {
 window.addEventListener('beforeunload', e => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- maths rendering ---------- */
-function typeset(el) {
-  const MJ = window.MathJax;
-  if (!el || !MJ || !MJ.startup || !MJ.startup.promise) return;
-  MJ.startup.promise
-    .then(() => { try { MJ.typesetClear && MJ.typesetClear([el]); } catch (e) {} return MJ.typesetPromise([el]); })
-    .catch(() => {});
-}
+const typeset = el => LB.typeset(el);
 window.addEventListener('load', () => typeset(app));
 
 /* ---------- sign-in ---------- */
@@ -477,10 +471,26 @@ function renderAssignment() {
     <div><span class="qlabel">Or scan</span><div class="join-qr">${qrSVG(link)}</div></div>
   </section>
   <p class="hint">Direct link: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a> ${a.open ? '' : '· <b>Closed:</b> pupils can’t open this code until you reopen it.'}</p>
-  <div class="main-head" style="margin-top:24px"><div><h2 style="font-size:24px">Results</h2><p>${ui.attempts == null ? 'Loading…' : `${ps.length} ${ps.length === 1 ? 'pupil' : 'pupils'}, ${ui.attempts.length} ${ui.attempts.length === 1 ? 'play' : 'plays'}. Click a name to see the questions he keeps getting wrong.`}</p></div>
-    <div class="head-acts"><button class="btn small" data-act="refresh-results">Refresh</button><button class="btn small primary" data-act="asg-csv" ${ps.length ? '' : 'disabled'}>⇩ Pupil weaknesses (CSV)</button></div></div>
+  <div class="main-head" style="margin-top:24px"><div><h2 style="font-size:24px">Results</h2><p>${ui.attempts == null ? 'Loading…' : `${ps.length} ${ps.length === 1 ? 'pupil' : 'pupils'}, ${ui.attempts.length} ${ui.attempts.length === 1 ? 'play' : 'plays'}. Click a name to see the questions he keeps getting wrong. Plays are deleted a year after they happen.`}</p></div>
+    <div class="head-acts"><button class="btn small" data-act="refresh-results">Refresh</button><button class="btn small primary" data-act="asg-csv" ${ps.length ? '' : 'disabled'}>⇩ Pupil weaknesses (CSV)</button><button class="btn small" data-act="asg-revise" ${missedQs(a).length ? '' : 'disabled'} title="A new set of every question pupils got wrong, most-missed first, with its own homework code">📝 Revision homework from mistakes</button></div></div>
   ${ps.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pupil</th><th>Plays</th><th>Best</th><th>Correct</th><th>Accuracy</th><th>To practise</th><th>Last played</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : ui.attempts ? '<div class="empty"><h2>No plays yet</h2><p>Results appear here as pupils play. Click Refresh to check.</p></div>' : ''}`;
+}
+// Every question any pupil got wrong on this code, the most-missed first
+function missedQs(a) {
+  const tally = new Map();
+  pupilSummaries(a).forEach(p => [...p.per.values()].forEach(r => { if (r.wrong > 0) { const k = r.set_id + '|' + r.qid; tally.set(k, (tally.get(k) || 0) + r.wrong); } }));
+  return [...tally.entries()].sort((x, y) => y[1] - x[1]).map(([k]) => { const [sid, qid] = k.split('|'); return qFor(sid, qid); }).filter(Boolean);
+}
+async function reviseFrom(a) {
+  const qs = missedQs(a); if (!qs.length) return;
+  const first = asgSets(a)[0];
+  try {
+    const { set, asg } = await LB.makeRevision(sb, { title: 'Revision: ' + (a.title || asgTarget(a).title || 'mistakes'), subject: first ? first.subject : null, questions: qs });
+    set.tags = Array.isArray(set.tags) ? set.tags : []; sets.unshift(set); assignments.unshift(asg);
+    view = { name: 'assignment', id: asg.id }; ui = {}; render(); loadResults();
+    toast(`Revision homework made: ${qs.length} question${qs.length === 1 ? '' : 's'}, code ${asg.code}, due in a week. The new set is in your library.`);
+  } catch (e) { fail('Couldn’t make the revision homework', e); }
 }
 const LB_fmtKg = kg => (Math.round(kg * 10) / 10).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
 async function loadResults() {
@@ -1342,6 +1352,7 @@ app.addEventListener('click', async e => {
     case 'assign-new': await flushAll(); view = { name: 'assign-new', setId: t.dataset.id || null, folderId: t.dataset.folder || null, folder: view.folder }; ui = {}; render(); break;
     case 'refresh-results': loadResults(); break;
     case 'pupil-row': ui.openPupil = ui.openPupil === t.dataset.name ? null : t.dataset.name; render(); break;
+    case 'asg-revise': { const a = assignments.find(x => x.id === view.id); if (a) reviseFrom(a); } break;
     case 'asg-csv': assignmentCSV(assignments.find(x => x.id === view.id)); break;
     case 'print-card': printCard(assignments.find(x => x.id === id), false); break;
     case 'print-slips': printCard(assignments.find(x => x.id === id), true); break;

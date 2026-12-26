@@ -260,8 +260,9 @@
 
   /* Maths is typeset in the page, then copied into the sheet with the shapes it uses */
   async function typeset(...parts) {
+    if (!parts.some(p => /\$[^$]+\$/.test(p))) return [...parts, ''];
+    try { await LB.loadMath(); } catch (e) { return [...parts, '']; }
     const MJ = window.MathJax;
-    if (!parts.some(p => /\$[^$]+\$/.test(p)) || !MJ || !MJ.startup || !MJ.startup.promise) return [...parts, ''];
     const tmp = document.createElement('div'); tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:700px';
     tmp.innerHTML = parts.map(p => `<div>${p}</div>`).join(''); document.body.appendChild(tmp);
     let out = [...parts, ''];

@@ -283,13 +283,20 @@ L.itemSVG = (icon, tier, size = 120) => {
   return `<svg class="fish item" viewBox="0 0 100 70" width="${size}" height="${size * 0.7}" aria-hidden="true"><ellipse cx="50" cy="40" rx="46" ry="28" fill="${c}" opacity=".18"/>${IT[icon] || IT.coin}${tier === 4 ? '<path d="M84 8 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z M14 14 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5z" fill="#ffd34d"/>' : ''}</svg>`;
 };
 
-/* Maths rendering */
-L.typeset = el => {
-  const MJ = window.MathJax;
-  if (!el || !MJ || !MJ.startup || !MJ.startup.promise) return;
-  MJ.startup.promise
-    .then(() => { try { MJ.typesetClear && MJ.typesetClear([el]); } catch (e) {} return MJ.typesetPromise([el]); })
-    .catch(() => {});
+/* Maths rendering. The maths library is about 2 MB, so it downloads only the first time
+   something on the page contains maths ($...$, \(...\) or $$...$$). */
+L.MATH_RE = /\$[^$]+\$|\\\(|\\\[/;
+let mathLoad = null;
+L.loadMath = () => mathLoad || (mathLoad = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'assets/vendor/mathjax-tex-svg-3.2.2.js'; s.async = true;
+  s.onerror = () => { mathLoad = null; no(new Error('maths library')); };
+  s.onload = () => { const wait = () => (window.MathJax && MathJax.startup && MathJax.startup.promise) ? MathJax.startup.promise.then(ok, no) : setTimeout(wait, 30); wait(); };
+  document.head.appendChild(s);
+}));
+L.typeset = (...els) => {
+  els = els.flat().filter(Boolean);
+  if (!els.length || !L.MATH_RE.test(els.map(e => e.textContent).join(' '))) return Promise.resolve();
+  return L.loadMath().then(() => { const MJ = window.MathJax; try { MJ.typesetClear && MJ.typesetClear(els); } catch (e) {} return MJ.typesetPromise(els); }).catch(() => {});
 };
 
 /* Name checks. Normalises look-alike characters, then checks a block list. */
@@ -313,4 +320,24 @@ L.checkName = raw => {
   if (hit) return { ok: false, msg: 'Please choose a different name.' };
   return { ok: true, name };
 };
+/* ---------- Revision homework from mistakes ----------
+   Makes a new set from the questions pupils got wrong (most-missed first) and a homework code for it,
+   due in a week. Used from an assignment's results and from a live game's results. */
+L.CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+L.newCode = () => { const a = new Uint32Array(5); crypto.getRandomValues(a); return Array.from(a, n => L.CODE_CHARS[n % L.CODE_CHARS.length]).join(''); };
+L.makeRevision = async (sb, { title, subject, questions }) => {
+  const qs = questions.map(q => ({ id: L.rid ? L.rid(10) : Math.random().toString(36).slice(2, 12), q: q.q, image: q.image || undefined, answers: q.answers.slice(), correct: q.correct }));
+  let row = { title, subject: subject || null, questions: qs, folder_id: null, tags: ['Revision'] };
+  let r = await sb.from('sets').insert(row).select('*').single();
+  if (r.error && /tags/i.test(r.error.message || '')) { delete row.tags; r = await sb.from('sets').insert(row).select('*').single(); }
+  if (r.error) throw r.error;
+  const set = r.data, due = new Date(Date.now() + 7 * 864e5); due.setHours(18, 0, 0, 0);
+  for (let i = 0; i < 5; i++) {
+    const a = await sb.from('assignments').insert({ title, mode: 'classic', minutes: 10, due_at: due.toISOString(), set_id: set.id, folder_id: null, code: L.newCode() }).select('*').single();
+    if (!a.error) return { set, asg: a.data };
+    if (!/duplicate|unique/i.test(a.error.message || '')) throw a.error;
+  }
+  throw new Error('Couldn’t make a code');
+};
 })();
+

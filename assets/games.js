@@ -95,7 +95,7 @@
         toksEl.innerHTML = q.answers.map((a, j) => `<button class="arc-tok a${j}" data-i="${j}" tabindex="-1"><span class="key">${THEME.keyLabel(j)}</span><span class="t">${L.ansHTML(a)}</span></button>`).join('');
         S.toks = [...toksEl.children].map((b, j) => ({ el: b, j, x: null, y: null, hide: false }));
         S.toks.forEach(t => t.el.addEventListener('click', () => game.tap ? game.tap(t.j) : null));
-        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([qEl, toksEl]).catch(() => {});
+        if (window.LB) LB.typeset(qEl, toksEl);
         game.round(q);
       },
       result(r) {
@@ -454,7 +454,7 @@
       question(q) {
         S = { q, waiting: false, dead: false }; play.classList.remove('sent'); msg.className = 'arc-msg'; msg.innerHTML = '';
         qEl.innerHTML = L.qHTML(q);
-        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([qEl]).catch(() => {});
+        if (window.LB) LB.typeset(qEl);
         draw();
       },
       letter(r) { if (S.q && r) { S.q.shape = r.shape; S.q.misses = r.misses; renderHang(r.shape, r.misses); } },
@@ -480,7 +480,7 @@
     root.querySelector('.arc-help').textContent = style === 'find' ? 'Tap or click the answer that matches the question at the top.' : 'Turn over two cards. A question and its answer stay face up.';
     let B = null, cur = 0, busy = false, open = [], cards = [], dead = false, msgT = 0;
     const flash = (good, html, ms = 900) => { clearTimeout(msgT); msg.className = 'arc-msg show ' + (good ? 'good' : 'bad'); msg.innerHTML = html; msgT = setTimeout(() => { msg.className = 'arc-msg'; }, ms); };
-    const typeset = () => { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([root]).catch(() => {}); };
+    const typeset = () => { if (window.LB) LB.typeset(root); };
     function nextPrompt() {
       const left = B.items.map((_, i) => i).filter(i => !B.done.includes(i));
       if (!left.length) { qEl.innerHTML = '<span class="hint">Well done. Next board coming…</span>'; return; }
@@ -1078,7 +1078,7 @@
         qEl.innerHTML = L.qHTML(q);
         ansEl.className = 'answers td-ans' + (L.hasImgAnswers && L.hasImgAnswers(q) ? ' pics' : '');
         ansEl.innerHTML = q.answers.map((a, j) => `<button class="ans a${j}" data-i="${j}"><span class="key">${THEME.keyLabel(j)}</span><span>${L.ansHTML(a)}</span></button>`).join('');
-        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([qEl, ansEl]).catch(() => {});
+        if (window.LB) LB.typeset(qEl, ansEl);
       },
       result(r) {
         [...ansEl.children].forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === r.correctIndex); b.classList.toggle('wrong', !r.right && j === r.choice); b.classList.toggle('dim', j !== r.correctIndex && !(j === r.choice)); });

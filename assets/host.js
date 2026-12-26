@@ -577,6 +577,16 @@ function finalFor(p) {
   const tt = G.settings.teams ? teamTotals() : [], tp = tt.findIndex(t => t.i === p.team);
   return { team: tp >= 0 ? { name: tt[tp].name, colour: tt[tp].colour, place: tp + 1, of: tt.length, total: fmtVal(tt[tp].total) } : null, rank: list.indexOf(p) + 1, of: list.length, score: p.score, kg: p.kg, biggest: p.biggest, mode: G.settings.mode, answered: p.answered, correct: p.correct, best: p.best, rankBy: G.settings.rankBy, review: reviewFor(p) };
 }
+// One click: a revision set of the questions the class got wrong, and a homework code for it
+async function reviseFromGame() {
+  const qs = questionRows().filter(r => r.st.seen && r.st.right < r.st.seen).sort((a, b) => (b.st.seen - b.st.right) - (a.st.seen - a.st.right)).map(r => r.q);
+  if (!qs.length) { G.revised = { n: 0 }; return render(); }
+  try {
+    const { asg } = await LB.makeRevision(sb, { title: 'Revision: ' + G.title, subject: G.subject, questions: qs });
+    G.revised = { n: qs.length, code: asg.code }; persist();
+  } catch (e) { console.error(e); G.revised = { err: true }; }
+  render();
+}
 function questionRows() {
   return G.questions.map(q => {
     const st = G.qstats[q.id];
@@ -1026,7 +1036,8 @@ function endedHTML() {
   return `<div class="wrap host wide">
     <div class="toolbar"><a class="btn ghost small" href="teacher.html">← Library</a><span class="sp"></span>${LB.mark}</div>
     <div class="main-head"><div><span class="qlabel">Game over · ${esc(G.title)}</span><h1 style="font-size:clamp(32px,5vw,52px)">Results</h1></div>
-      <div class="head-acts"><button class="btn primary" data-act="download">⇩ Download results</button><button class="btn" data-act="weak-open" title="A printable page for each pupil with the questions he got wrong">🖨 Weakness sheets</button><button class="btn" data-act="download-csv" title="One row per pupil per question, for importing into another program">⇩ Pupil weaknesses (CSV)</button><button class="btn" data-act="again">Play again</button></div></div>
+      <div class="head-acts"><button class="btn primary" data-act="download">⇩ Download results</button><button class="btn" data-act="weak-open" title="A printable page for each pupil with the questions he got wrong">🖨 Weakness sheets</button><button class="btn" data-act="download-csv" title="One row per pupil per question, for importing into another program">⇩ Pupil weaknesses (CSV)</button><button class="btn" data-act="revise" ${G.revised && !G.revised.err ? 'disabled' : ''} title="A new set of every question the class got wrong, most-missed first, with its own homework code">📝 Revision homework from mistakes</button><button class="btn" data-act="again">Play again</button></div></div>
+    ${G.revised ? `<div class="note-ok" style="padding:12px 16px;border-radius:var(--r)">${G.revised.err ? 'Couldn’t make the revision homework. Check your connection and try again.' : G.revised.n ? `Revision homework made: ${G.revised.n} question${G.revised.n === 1 ? '' : 's'}, code <b>${esc(G.revised.code)}</b>, due in a week. Pupils go to ${esc(JOIN_URL)} and type the code. The new set and its results are in your <a href="teacher.html">library</a>.` : 'Nobody got a question wrong, so there is nothing to revise.'}</div>` : ''}
     ${G.settings.teams ? `<h2 class="side-h">Teams</h2>${teamsBarHTML()}<h2 class="side-h" style="margin-top:18px">Pupils</h2>` : ''}
     ${podium.length ? `<div class="podium">${podium.map((p, i) => `<div class="pod pod${i + 1}"><span class="pod-rank">${i + 1}</span><span class="pod-name">${esc(p.name)}</span><span class="pod-score">${G.settings.rankBy === 'points' ? (fishing() ? LB.fmtCatch(p.kg) : p.score.toLocaleString('en-GB') + ' pts') : G.settings.rankBy === 'correct' ? p.correct + ' correct' : Math.round(100 * acc(p)) + '%'}</span></div>`).join('')}</div>` : ''}
     ${classSiege() ? (top => top.length ? `<div class="td-top-end"><h2 class="side-h">Powered the class’s towers most</h2><ol>${top.map(p => `<li><b>${esc(p.name)}</b> <span>${p.tdRight} right answer${p.tdRight === 1 ? '' : 's'}${p.tdBuilt ? ` · ${p.tdBuilt} build${p.tdBuilt === 1 ? '' : 's'}` : ''}</span></li>`).join('')}</ol></div>` : '')(ps.filter(p => p.tdRight).sort((a, b) => b.tdRight - a.tdRight).slice(0, 5)) : ''}
@@ -1190,6 +1201,7 @@ app.addEventListener('click', async e => {
     case 'kick': ui.kick = null; if (ui.pupil === t.dataset.id) ui.pupil = null; kick(t.dataset.id); break;
     case 'ask-end': ui.confirmEnd = true; render(); break;
     case 'pause': setPaused(true); break;
+    case 'revise': reviseFromGame(); break;
     case 'help': LB.tour.start(HOST_TOURS[tourKey()]()); break;
     case 'present': setPresent(true); break;
     case 'resume-game': setPaused(false); break;
