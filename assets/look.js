@@ -15,4 +15,12 @@
     b.onclick = () => { const t = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(T, t); } catch (e) {} apply(); };
     document.body.appendChild(b);
   });
+  // Click the Ludus logo, then type "demo", to open the guided demo
+  let armed = 0, typed = '';
+  addEventListener('click', e => { if (e.target.closest && e.target.closest('.mark')) { armed = Date.now() + 6000; typed = ''; } });
+  addEventListener('keydown', e => {
+    if (Date.now() > armed || e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-4);
+    if (typed === 'demo') location.href = 'demo.html';
+  });
 })();

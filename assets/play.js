@@ -444,11 +444,14 @@ function render() {
 }
 
 /* ---------- events ---------- */
+// DEMO as the game code opens the guided demo (real codes never contain an O)
+app.addEventListener('input', e => { if (e.target.id === 'code' && e.target.value.replace(/\s/g, '').toUpperCase() === 'DEMO') location.href = 'demo.html'; });
 app.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id !== 'join') return;
   const typed = document.getElementById('code').value.replace(/\s/g, '').toUpperCase();
   const raw = document.getElementById('name').value;
+  if (typed === 'DEMO') { location.href = 'demo.html'; return; }
   const msg = document.getElementById('join-msg');
   // A 5-character code with letters is an assignment or revision folder, played on your own
   if (window.ASSIGN && ASSIGN.isCode(typed)) { S.screen = 'assign'; return ASSIGN.start(typed, raw); }

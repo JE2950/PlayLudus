@@ -221,6 +221,10 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 
 Ludus uses a clean Apple-style look on its main pages: system font, white cards with soft shadows and pill buttons. Light and dark modes follow the device; the round button at the bottom left (top right on a phone) switches them and remembers the choice on that device. Subject games keep their own looks.
 
+## The demo
+
+`playludus.co.uk/demo.html` is a three-minute guided demo for showing Ludus to other teachers or schools. Visitors make nothing and sign in to nothing: they watch a set being written, join a Roman live quiz against a pretend class, play French Whack-a-mole and a castle tower defence, then see the teacher's view built from their own answers, the research and the privacy points. To open it, click the Ludus logo on any page and type **demo**, or type **DEMO** as the game code on the join page. The same file works offline, so it can go on a memory stick or into an email.
+
 ## The research behind it
 
 Each tour (the **?** button) has a **Why it works** note on the steps that describe a learning feature, with a sentence on what the evidence says and a link to the study: retrieval practice, spacing, feedback and explanations, diagnostic wrong answers, typed recall, mixed review, difficulty, pictures, mastery, and the evidence on game elements and rewards that is why Ludus has no shop.
