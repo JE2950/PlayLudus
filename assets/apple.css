@@ -15,7 +15,7 @@
   --r:18px; --r-lg:22px; --btn-r:980px;
   --shadow:0 2px 6px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06);
   --shadow-hover:0 4px 10px rgba(0,0,0,.05),0 22px 48px rgba(0,0,0,.12);
-  --bar:rgba(251,251,253,.72);
+  --bar:rgba(251,251,253,.72); --mono:var(--font);
 }
 :root[data-look="apple"][data-theme="dark"]:not([data-subject]){
   color-scheme:dark;
@@ -24,7 +24,7 @@
   --accent:#2997ff; --accent-deep:#0a74e0;
   --good-soft:rgba(48,209,88,.16); --bad-soft:rgba(255,69,58,.18);
   --shadow:0 0 0 1px rgba(255,255,255,.06); --shadow-hover:0 0 0 1px rgba(255,255,255,.12),0 20px 40px rgba(0,0,0,.6);
-  --bar:rgba(18,18,20,.78);
+  --bar:rgba(0,0,0,.72);
 }
 :root[data-look="apple"]:not([data-subject]) body{background:var(--paper);color:var(--ink);font-family:var(--font);letter-spacing:-.022em;-webkit-font-smoothing:antialiased}
 
@@ -38,7 +38,7 @@
 :root[data-look="apple"]:not([data-subject]) .rail h3{font-family:var(--font);letter-spacing:.02em;text-transform:none;font-size:13px;color:var(--muted)}
 
 /* Top bar: sticky and frosted */
-:root[data-look="apple"]:not([data-subject]) .top{position:sticky;top:0;z-index:50;margin:0 calc(-1 * clamp(14px,3vw,32px)) 28px;padding:10px clamp(14px,3vw,32px);
+:root[data-look="apple"]:not([data-subject]) .top{position:sticky;top:0;z-index:50;margin-bottom:28px;padding:10px 0;
   background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
 
 /* Buttons: pills, no chunky edges */
