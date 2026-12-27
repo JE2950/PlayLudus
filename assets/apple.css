@@ -1,0 +1,118 @@
+/* Apple-style test look (JE Learning Tools design language). Loaded only by look.js.
+   Scoped to the house pages; Latin, French, Geography and History games keep their own looks. */
+:root[data-look="apple"]{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.25,.1,.25,1);
+}
+:root[data-look="apple"]:not([data-subject]){
+  --paper:#fbfbfd; --surface:#ffffff; --sunk:#f5f5f7; --line:rgba(0,0,0,.08);
+  --ink:#1d1d1f; --muted:#6e6e73;
+  --accent:#0071e3; --accent-deep:#0058b0; --on-accent:#ffffff;
+  --gold:#ff9f0a; --gold-deep:#c77700;
+  --good:#28a745; --good-soft:#e3f6e8; --bad:#ff3b30; --bad-soft:#ffe5e3;
+  --a1:#ff3b30; --a2:#0071e3; --a3:#ff9f0a; --a4:#34c759;
+  --display:var(--font); --body:var(--font); --question:var(--font);
+  --r:18px; --r-lg:22px; --btn-r:980px;
+  --shadow:0 2px 6px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06);
+  --shadow-hover:0 4px 10px rgba(0,0,0,.05),0 22px 48px rgba(0,0,0,.12);
+  --bar:rgba(251,251,253,.72);
+}
+:root[data-look="apple"][data-theme="dark"]:not([data-subject]){
+  color-scheme:dark;
+  --paper:#000; --surface:#1c1c1e; --sunk:#2c2c2e; --line:rgba(255,255,255,.1);
+  --ink:#f5f5f7; --muted:#a1a1a6;
+  --accent:#2997ff; --accent-deep:#0a74e0;
+  --good-soft:rgba(48,209,88,.16); --bad-soft:rgba(255,69,58,.18);
+  --shadow:0 0 0 1px rgba(255,255,255,.06); --shadow-hover:0 0 0 1px rgba(255,255,255,.12),0 20px 40px rgba(0,0,0,.6);
+  --bar:rgba(18,18,20,.78);
+}
+:root[data-look="apple"]:not([data-subject]) body{background:var(--paper);color:var(--ink);font-family:var(--font);letter-spacing:-.022em;-webkit-font-smoothing:antialiased}
+
+/* Type: tight bold headings ending calmly, grey ledes */
+:root[data-look="apple"]:not([data-subject]) h1,:root[data-look="apple"]:not([data-subject]) h2,:root[data-look="apple"]:not([data-subject]) h3{font-family:var(--font);font-weight:700;letter-spacing:-.035em}
+:root[data-look="apple"]:not([data-subject]) .main-head h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.045em}
+:root[data-look="apple"]:not([data-subject]) .main-head p{color:var(--muted);font-size:17px;max-width:62ch}
+:root[data-look="apple"]:not([data-subject]) .mark{font-family:var(--font);font-weight:700;letter-spacing:-.03em;color:var(--ink)}
+:root[data-look="apple"]:not([data-subject]) .mark-name::after{content:".";width:auto;height:auto;background:none;color:var(--accent);margin:0;border-radius:0;vertical-align:baseline}
+:root[data-look="apple"]:not([data-subject]) .qlabel,:root[data-look="apple"]:not([data-subject]) .stat .k{color:var(--muted);font-family:var(--font);letter-spacing:.02em}
+:root[data-look="apple"]:not([data-subject]) .rail h3{font-family:var(--font);letter-spacing:.02em;text-transform:none;font-size:13px;color:var(--muted)}
+
+/* Top bar: sticky and frosted */
+:root[data-look="apple"]:not([data-subject]) .top{position:sticky;top:0;z-index:50;margin:0 calc(-1 * clamp(14px,3vw,32px)) 28px;padding:10px clamp(14px,3vw,32px);
+  background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+
+/* Buttons: pills, no chunky edges */
+:root[data-look="apple"]:not([data-subject]) .btn{border:0;background:var(--sunk);color:var(--ink);box-shadow:none;font-weight:600;padding:9px 18px;transition:background .2s var(--ease),transform .2s var(--ease)}
+:root[data-look="apple"]:not([data-subject]) .btn:hover{background:color-mix(in srgb,var(--sunk) 80%,var(--ink) 8%)}
+:root[data-look="apple"]:not([data-subject]) .btn:active:not(:disabled){transform:scale(.98);box-shadow:none}
+:root[data-look="apple"]:not([data-subject]) .btn.primary,:root[data-look="apple"]:not([data-subject]) .btn.big-go{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-look="apple"]:not([data-subject]) .btn.primary:hover{filter:brightness(1.08)}
+:root[data-look="apple"]:not([data-subject]) .btn.ghost{background:transparent;color:var(--accent)}
+:root[data-look="apple"]:not([data-subject]) .btn.ghost:hover{background:var(--sunk)}
+:root[data-look="apple"]:not([data-subject]) .btn.small{padding:6px 14px;font-size:14px}
+:root[data-look="apple"]:not([data-subject]) .btn.danger{color:var(--bad)}
+
+/* Surfaces: white cards with soft layered shadows, no borders */
+:root[data-look="apple"]:not([data-subject]) .card,:root[data-look="apple"]:not([data-subject]) .stage,:root[data-look="apple"]:not([data-subject]) .import,
+:root[data-look="apple"]:not([data-subject]) .q,:root[data-look="apple"]:not([data-subject]) .join-banner,:root[data-look="apple"]:not([data-subject]) .panel-form,
+:root[data-look="apple"]:not([data-subject]) .class-card,:root[data-look="apple"]:not([data-subject]) .class-due,:root[data-look="apple"]:not([data-subject]) .wrong-list li,
+:root[data-look="apple"]:not([data-subject]) .stat,:root[data-look="apple"]:not([data-subject]) .gate-card{border:0;border-radius:22px;background:var(--surface);box-shadow:var(--shadow)}
+:root[data-look="apple"]:not([data-subject]) .card{padding:22px;transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+:root[data-look="apple"]:not([data-subject]) .card:hover,:root[data-look="apple"]:not([data-subject]) .class-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover)}
+:root[data-look="apple"]:not([data-subject]) .card h2{font-size:21px;font-weight:600;letter-spacing:-.025em}
+:root[data-look="apple"]:not([data-subject]) .gate-card::before{display:none}
+:root[data-look="apple"]:not([data-subject]) .empty{border:0;background:var(--sunk);border-radius:22px}
+:root[data-look="apple"]:not([data-subject]) .chip{background:var(--sunk);color:var(--muted);border:0;border-radius:980px}
+
+/* Folder rail as a quiet sidebar */
+:root[data-look="apple"]:not([data-subject]) .fold{border-radius:10px}
+:root[data-look="apple"]:not([data-subject]) .fold.on{background:var(--sunk);box-shadow:none;color:var(--ink);font-weight:600}
+:root[data-look="apple"]:not([data-subject]) .fold .ic{background:var(--accent)}
+
+/* Inputs: pill search and soft fields with a blue focus ring */
+:root[data-look="apple"]:not([data-subject]) input.in,:root[data-look="apple"]:not([data-subject]) .in,:root[data-look="apple"]:not([data-subject]) select,
+:root[data-look="apple"]:not([data-subject]) textarea,:root[data-look="apple"]:not([data-subject]) .ans-row input[type=text]{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:var(--font)}
+:root[data-look="apple"]:not([data-subject]) #search{border-radius:980px;height:48px;padding:0 20px;box-shadow:var(--shadow);border:0}
+:root[data-look="apple"]:not([data-subject]) :is(input,select,textarea):focus{outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent);border-color:var(--accent)}
+
+/* Segmented controls: grey track, white selected pill */
+:root[data-look="apple"]:not([data-subject]) .seg{background:var(--sunk);border:0;border-radius:980px;padding:3px}
+:root[data-look="apple"]:not([data-subject]) .seg button{border-radius:980px;border:0;background:transparent;color:var(--ink);font-weight:500}
+:root[data-look="apple"]:not([data-subject]) .seg button.on,:root[data-look="apple"]:not([data-subject]) .seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04);color:var(--ink)}
+:root[data-look="apple"][data-theme="dark"]:not([data-subject]) .seg button.on{background:#3a3a3c}
+
+/* Answers: flat saturated tiles, rounded, no bevel */
+:root[data-look="apple"]:not([data-subject]) .ans{font-family:var(--font);font-weight:600;letter-spacing:-.02em;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.08);transition:transform .2s var(--ease),opacity .2s,filter .2s}
+:root[data-look="apple"]:not([data-subject]) .ans:hover{transform:translateY(-2px) scale(1.01)}
+:root[data-look="apple"]:not([data-subject]) .ans .key{background:rgba(255,255,255,.24);border-radius:980px;font-family:var(--font)}
+
+/* Game codes and podium */
+:root[data-look="apple"]:not([data-subject]) .join-code{background:var(--ink);color:var(--paper);box-shadow:none;border-radius:22px;letter-spacing:.08em}
+:root[data-look="apple"]:not([data-subject]) .join-url{font-family:var(--font);font-weight:700;letter-spacing:-.03em}
+:root[data-look="apple"]:not([data-subject]) .lb-row.top1{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+:root[data-look="apple"]:not([data-subject]) .pod1{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+:root[data-look="apple"]:not([data-subject]) .flames i.on{background:var(--gold)}
+:root[data-look="apple"]:not([data-subject]) .why{border-left-color:var(--accent);background:var(--sunk)}
+
+/* Tours, toasts */
+:root[data-look="apple"] .tour-card{border-radius:22px;font-family:var(--font);letter-spacing:-.015em}
+:root[data-look="apple"] .tour-card h4{font-family:var(--font);letter-spacing:-.03em}
+:root[data-look="apple"] .tour-spot{border-color:#0071e3;border-radius:22px}
+:root[data-look="apple"] .tour-ev{background:#f5f5f7;border-left-color:#0071e3}
+:root[data-look="apple"] .tour-ev b,:root[data-look="apple"] .tour-ref{color:#0066cc}
+:root[data-look="apple"][data-theme="dark"] .tour-card{background:#1c1c1e;color:#f5f5f7}
+:root[data-look="apple"][data-theme="dark"] .tour-text,:root[data-look="apple"][data-theme="dark"] .tour-why{color:#a1a1a6}
+:root[data-look="apple"][data-theme="dark"] .tour-ev{background:#2c2c2e}
+:root[data-look="apple"][data-theme="dark"] .tour-ev b,:root[data-look="apple"][data-theme="dark"] .tour-ref{color:#2997ff}
+:root[data-look="apple"]:not([data-subject]) .toast{border-radius:980px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:var(--ink);box-shadow:var(--shadow-hover)}
+
+/* Light/dark button: bottom left, clear of the Netlify badge */
+.look-theme{position:fixed;left:16px;bottom:16px;z-index:400;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+  background:rgba(255,255,255,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 2px 10px rgba(0,0,0,.12);color:#1d1d1f}
+.look-theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.look-theme .moon{display:none;fill:currentColor;stroke:none}
+:root[data-theme="dark"] .look-theme{background:rgba(44,44,46,.85);color:#f5f5f7}
+:root[data-theme="dark"] .look-theme .sun{display:none}
+:root[data-theme="dark"] .look-theme .moon{display:block}
+:root[data-look="apple"] .present-exit{left:66px}
+@media (prefers-reduced-motion:reduce){:root[data-look="apple"] *{transition:none !important}}
