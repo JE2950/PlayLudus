@@ -1,18 +1,13 @@
-/* Test switch for the Apple-style look. ?look=apple turns it on for this browser, ?look=classic turns it off.
-   With it on, light or dark follows the device until the round button picks one. Subject games keep their own look. */
+/* The Apple-style look (JE Learning Tools design language), on every page.
+   Light or dark follows the device until the round button picks one. Subject games keep their own look. */
 (() => {
-  const K = 'ludus.look', T = 'ludus.theme', root = document.documentElement;
-  try {
-    const want = new URLSearchParams(location.search).get('look');
-    if (want === 'apple') localStorage.setItem(K, 'apple'); else if (want === 'classic') localStorage.removeItem(K);
-    if (localStorage.getItem(K) !== 'apple') return;
-  } catch (e) { return; }
+  const T = 'ludus.theme', root = document.documentElement;
+  try { localStorage.removeItem('ludus.look'); } catch (e) {}
   root.dataset.look = 'apple';
   const pick = () => { try { return localStorage.getItem(T); } catch (e) { return null; } };
   const apply = () => { root.dataset.theme = pick() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); };
   apply();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!pick()) apply(); });
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/apple.css'; document.head.appendChild(l);
   addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('button');
     b.className = 'look-theme'; b.type = 'button'; b.setAttribute('aria-label', 'Light or dark');

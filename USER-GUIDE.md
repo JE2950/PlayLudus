@@ -217,9 +217,9 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 - If their laptop refreshes or drops out, they rejoin automatically with their score. Moving to a different laptop needs the teacher's say-so (see above).
 - At the end they see their position, accuracy and best streak, plus each question they got wrong with the right answer.
 
-## The new look (trial)
+## Look
 
-Ludus has a second, Apple-style look on trial: system font, white cards with soft shadows, pill buttons, and light and dark modes that follow the device (the round button at the bottom left switches them). Click **New look** at the top of the teacher page to try it, and **Classic look** to go back. It is remembered on that computer only, so pupils and other teachers keep the navy and gold look unless they switch too. Adding `?look=apple` or `?look=classic` to any Ludus address does the same, which is handy on a pupil iPad. Subject games keep their own looks either way.
+Ludus uses a clean Apple-style look on its main pages: system font, white cards with soft shadows and pill buttons. Light and dark modes follow the device; the round button at the bottom left (top right on a phone) switches them and remembers the choice on that device. Subject games keep their own looks.
 
 ## The research behind it
 

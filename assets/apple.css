@@ -1,4 +1,4 @@
-/* Apple-style test look (JE Learning Tools design language). Loaded only by look.js.
+/* Apple-style look (JE Learning Tools design language), loaded on every page by look.js.
    Scoped to the house pages; Latin, French, Geography and History games keep their own looks. */
 :root[data-look="apple"]{
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Helvetica Neue",Arial,sans-serif;
