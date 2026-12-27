@@ -116,3 +116,4 @@
 :root[data-theme="dark"] .look-theme .moon{display:block}
 :root[data-look="apple"] .present-exit{left:66px}
 @media (prefers-reduced-motion:reduce){:root[data-look="apple"] *{transition:none !important}}
+@media (max-width:720px){.look-theme{top:14px;right:14px;left:auto;bottom:auto;width:36px;height:36px}}
