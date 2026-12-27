@@ -107,7 +107,7 @@ window.APP = {
     none: [['Red', '#c7392b'], ['Blue', '#1f5fae'], ['Green', '#1f8a5c'], ['Gold', '#b8892b']]
   },
   // Takeover colours for the home pages (used when a game ends and the page returns home).
-  pixels: ['#4a2c8f', '#ffffff', '#ece6f7', '#f2b632', '#f7f4ee', '#4a2c8f'],
+  pixels: ['#142f5c', '#ffffff', '#e5eaf3', '#f2b632', '#f7f4ee', '#142f5c'],
 
   // Must match the name you give the Edge Function in Supabase (setup step 6).
   adminFunction: 'quiz-admin'

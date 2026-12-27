@@ -254,8 +254,8 @@
       css: `.c{border:1.5px solid #1f5f4a;box-shadow:inset 0 0 0 2.5px #fff,inset 0 0 0 3.5px #9fbcae;border-radius:2mm}.c.big{padding:12mm}h1{font-weight:800}.stripe{height:3mm;background:repeating-linear-gradient(90deg,#14271f 0 12mm,#fff 12mm 24mm);box-shadow:0 0 0 .4mm #14271f}` },
     history: { face: '"Alegreya", Georgia, serif', body: '"Atkinson Hyperlegible", Arial, sans-serif', ink: '#2a1f17', accent: '#5b2a4a', soft: '#b8892b',
       css: `.c{border:1.5px solid #b8892b;box-shadow:inset 0 0 0 2.5px #fff,inset 0 0 0 3.5px #c9a5b9;border-radius:1.5mm}.c.big{padding:12mm}h1{font-weight:800}.stripe{height:3mm;background:repeating-linear-gradient(90deg,#2a1f17 0 .5mm,#b8892b .5mm 12mm)}` },
-    none: { face: '"Bricolage Grotesque", Arial, sans-serif', body: '"Atkinson Hyperlegible", Arial, sans-serif', ink: '#1e1838', accent: '#4a2c8f', soft: '#9aa3bb',
-      css: `.c{border:1.5px dashed #9aa3bb;border-radius:4mm}.c.big{border:none}.stripe{height:3mm;background:linear-gradient(90deg,#4a2c8f 70%,#f2b632 70%)}` }
+    none: { face: '"Bricolage Grotesque", Arial, sans-serif', body: '"Atkinson Hyperlegible", Arial, sans-serif', ink: '#0f1d36', accent: '#142f5c', soft: '#9aa3bb',
+      css: `.c{border:1.5px dashed #9aa3bb;border-radius:4mm}.c.big{border:none}.stripe{height:3mm;background:linear-gradient(90deg,#142f5c 70%,#f2b632 70%)}` }
   };
 
   /* Maths is typeset in the page, then copied into the sheet with the shapes it uses */

@@ -4,7 +4,7 @@
    French: a mime in a beret, a chef with a frying pan, or a peasant in a garlic necklace.
    Geography: explorers, a mountaineer, a polar explorer, a jungle explorer or a geologist; now and then a Land Rover or a camel.
    History: a Norman knight, a Viking, a Tudor lady, a Cavalier, a suffragette or a First World War Tommy; now and then a knight on horseback or a penny-farthing.
-   Sets with no subject get an athlete in the house purple.
+   Sets with no subject get an athlete in the house navy.
    RUNNER.pick(subject) chooses a character; RUNNER.strip(subject, kind) shows one on its own;
    RUNNER.race(container) draws several lanes for the host screen. Pictures come from assets/runners. */
 (function () {
@@ -257,8 +257,8 @@ function person(ctx, kind, p) {
       ctx.fillStyle = '#fbf7ea'; ctx.beginPath(); ctx.ellipse(gx, gy, 5.5, 6, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#b9ab88'; ctx.lineWidth = 1; ctx.stroke();
       ctx.strokeStyle = '#cbbfa2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx, gy - 4); ctx.lineTo(gx, gy + 3); ctx.stroke();
     }
-  } else {   // athlete in the house purple
-    ctx.fillStyle = '#4a2c8f'; ctx.fillRect(-11, -88, 22, 38); ctx.fillStyle = '#fff'; ctx.fillRect(-11, -60, 22, 3);
+  } else {   // athlete in the house navy
+    ctx.fillStyle = '#142f5c'; ctx.fillRect(-11, -88, 22, 38); ctx.fillStyle = '#fff'; ctx.fillRect(-11, -60, 22, 3);
     ctx.fillStyle = '#0a3a86'; ctx.fillRect(-12, -52, 24, 12);
   }
   // front leg

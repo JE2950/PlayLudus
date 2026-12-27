@@ -540,7 +540,7 @@ function assignmentCSV(a) {
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 /* Printable poster (one per page) or slips (eight per page) with the QR code, code and address,
-   in the look of the set's subject (Latin, French, Geography, History), or the house purple for anything else */
+   in the look of the set's subject (Latin, French, Geography, History), or the house navy for anything else */
 function asgSubject(a) {
   if (a.set_id) return THEME.subjectFor(getSet(a.set_id) || {});
   const tally = {}; sets.filter(s => s.folder_id === a.folder_id && mine(s)).forEach(s => { const k = THEME.subjectFor(s); if (k) tally[k] = (tally[k] || 0) + 1; });
@@ -562,7 +562,7 @@ function printCard(a, slips) {
     @page{size:A4;margin:12mm} *{box-sizing:border-box} body{margin:0;font-family:${L.body};color:${L.ink};-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:6mm} .c{padding:5mm;break-inside:avoid;text-align:center}
     .c.big{padding:10mm 4mm;margin-top:6mm} .logo{font:700 10px/1.4 Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:${L.accent}}
-    .stripe{margin:-10mm -4mm 8mm} .crest{display:block;width:22mm;height:22mm;margin:0 auto 4mm;padding:3mm;background:#4a2c8f;border-radius:3mm}
+    .stripe{margin:-10mm -4mm 8mm} .crest{display:block;width:22mm;height:22mm;margin:0 auto 4mm;padding:3mm;background:#142f5c;border-radius:3mm}
     h1{font-family:${L.face};font-size:18px;margin:2mm 0 3mm;color:${L.ink}} .big h1{font-size:36px;margin:4mm 0 8mm} .qr svg{width:32mm;height:32mm} .big .qr svg{width:90mm;height:90mm}
     ol{text-align:left;margin:3mm auto 0;padding-left:5mm;max-width:80mm;font-size:12px;line-height:1.6} .big ol{font-size:22px;max-width:150mm;margin-top:10mm} ol b{color:${L.accent}}
     .code{font-family:"Courier New",monospace;font-size:1.3em;letter-spacing:.12em} .due{font-size:12px;margin:2mm 0 0;color:${L.accent}} .big .due{font-size:20px}
