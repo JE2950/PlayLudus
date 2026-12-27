@@ -180,7 +180,7 @@ function header() {
     ${window.APP.logo()}
     <span class="chip">Teacher</span>
     <span class="saved" id="saved">Saved</span>
-    <span class="who">${hasClasses ? `<button class="btn small ${['classes', 'class'].includes(view.name) ? '' : 'ghost'}" data-act="classes">Classes</button>` : ''} ${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}</span>
+    <span class="who"><button class="btn small ghost" data-act="look" title="Switch between the classic look and the new Apple-style look on this computer">${document.documentElement.dataset.look === 'apple' ? 'Classic look' : 'New look'}</button> ${hasClasses ? `<button class="btn small ${['classes', 'class'].includes(view.name) ? '' : 'ghost'}" data-act="classes">Classes</button>` : ''} ${hasAssign ? `<button class="btn small ${['assignments', 'assignment'].includes(view.name) ? '' : 'ghost'}" data-act="assignments">Assignments${assignments.length ? ` (${assignments.length})` : ''}</button>` : ''} ${esc(me.email)}${isAdmin ? ' <button class="btn small ghost" data-act="admin">Teachers</button>' : ''} <button class="btn small ghost" data-act="account">Password</button> <button class="btn small ghost" data-act="sign-out">Sign out</button> ${LB.helpButton('Show me round this page (?)')}</span>
   </header>`;
 }
 function render() {
@@ -1393,6 +1393,7 @@ app.addEventListener('click', async e => {
     case 'back': view = { name: 'library', folder: view.folder || 'mine' }; ui = { search: ui.search }; render(); break;
     case 'assignments': await flushAll(); view = { name: 'assignments', folder: view.folder }; ui = {}; render(); break;
     case 'assignment': view = { name: 'assignment', id, folder: view.folder }; ui = {}; loadResults(); break;
+    case 'look': await flushAll(); { const u = new URL(location.href); u.searchParams.set('look', document.documentElement.dataset.look === 'apple' ? 'classic' : 'apple'); location.href = u.toString(); } break;
     case 'classes': await flushAll(); view = { name: 'classes', folder: view.folder }; ui = {}; render(); break;
     case 'class': view = { name: 'class', id, folder: view.folder }; ui = {}; openClass(); break;
     case 'class-rename': ui.renaming = true; render(); break;
