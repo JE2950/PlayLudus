@@ -11,12 +11,14 @@ In this guide, "your site" means your Netlify address or your own domain. If you
 - **Sign in:** go to your site's `teacher.html` page (or just your domain, if you set one up) and enter your email and password.
 - **Change your password:** click **Password** at the top of the page.
 - **Forgotten your password?** Click **Forgotten your password?** on the sign-in page for a reset email, or ask the admin to set a new one.
+- **New teachers sign themselves up:** the sign-in page has **Create an account**. A school email (one on the allowed list, which starts with ludgrove.com) waits for an admin to approve it; the admin sees it under **Teachers** in **Waiting for approval**, marked if it isn't a school email. After approval, each teacher agrees to four rules before their first set: first names and initials only, no sensitive questions, nothing shared outside school, and results kept no longer than needed.
 - **Adding colleagues (admin only):** click **Teachers** at the top, enter their email, and click **Add teacher**. It suggests a starting password; give them that, their email and your site's address. On the same page you can **Set new password** for someone locked out, or **Remove** an account. **Removing a teacher also deletes their sets and folders.**
 
 ## Your library
 
 The left-hand side of the library has:
 - **My sets:** everything you've made
+- **Favourites:** sets you starred. Click the star on any set card to add or remove it.
 - **Unfiled:** your sets not in a folder
 - **Other teachers' sets:** everyone else's, which you can view, play or host
 - **My folders:** your own folders, private to you. Click **+ New folder** to add one; open a folder to rename or delete it. Deleting a folder moves its sets to Unfiled.
@@ -36,7 +38,7 @@ Each set has these buttons:
 
 Sets save automatically as you type. Watch for **Saved** next to the logo.
 
-1. Open a folder (optional) and click **+ New set**. Give it a name, The subject decides the look, mode names and music of any game played with the set. Leave **Subject** on **Work it out** and the app reads the title, tags and questions: Latin dictionary entries, macrons and Latin words make it Latin; accents and French words make it French; country names, capitals, rivers, mountains and geography words make it Geography; years, monarchs, battles and history words make it History. The box shows what it worked out, e.g. "Latin (worked out)". Choose Latin, French, Geography, History or None to override it.
+1. Open a folder (optional) and click **+ New set**. Give it a name, The subject decides the look, mode names and music of any game played with the set. Leave **Subject** on **Work it out** and the app reads the title, tags and questions: Latin dictionary entries, macrons and Latin words make it Latin; accents and French words make it French; country names, capitals, rivers, mountains and geography words make it Geography; years, monarchs, battles and history words make it History. The box shows what it worked out, e.g. "Latin (worked out)". Choose Latin, French, Geography, History or **General** to override it. General gives the clean house look, for maths, science or anything else.
 2. For each question, type the question and 2–4 answers, and tick the circle next to the right one. The **Pupil sees** preview shows exactly how it will look.
 3. Add **tags**, separated by commas (e.g. `Year 7, fractions`), to find the set later.
 
@@ -58,9 +60,15 @@ Sets save automatically as you type. Watch for **Saved** next to the logo.
 
 Under each question, open **Explain the answer**. Write why the right answer is right, and beside each wrong answer what a pupil who picks it has got muddled (for example "Puer is boy. Puella ends in -a."). Pupils see it straight after answering, in live games, homework and the end-of-round review, and a wrong answer with an explanation holds the screen a little longer so there is time to read it. The second box beside each wrong answer is its **mistake type**: a short label such as gender, case or tense. Labels you have used before are offered as you type, and a class's page adds them up.
 
+### Typed questions
+
+Above the questions, **Answers** sets the whole set to **Multiple choice** or **Typed**. Each question also has its own button to switch. A typed question asks pupils to write the answer. Add any other spellings that should count. Marking already forgives capitals, spare spaces, missing accents, a leading "the" or "to", and numbers written another way (1,000 or 1000; 0.5, ½ or 1/2). In a live game Ludus offers three wrong answers borrowed from other questions when the game uses multiple choice, so a typed set still plays as a quiz.
+
 ### Importing lots of questions at once
 
 Click **Import questions**:
+- **Template:** **Download template** gives an Excel file with the columns set out and a sheet of examples.
+- **Typed rows:** put the word *typed* in the last column and that row becomes a typed question.
 - **Paste from Excel:** one question per row, in the columns *Question, Answer 1, Answer 2, Answer 3, Answer 4, Correct answer number (1–4)*. Answers 3 and 4 can be blank. Copy the rows in Excel and paste them into the box, then click **Check rows**. It lists any rows it skipped and why.
 - **Paste from Quizlet:** in Quizlet, open the set and choose **⋯ → Export**. Keep the default settings (tab between term and definition, new line between rows), click **Copy text** and paste it in. Choose whether questions show the term, the definition (swapped), or both (two questions per card), and how many answers each has. Cards that share a word are combined: *domini* becomes one question whose answer is "genitive singular / nominative plural / vocative plural". The wrong answers come from other cards in the same set, so a set needs at least 4 cards for 4 answers. Click **Check cards** to see the first question before adding.
 - **Upload a file:** an .xlsx or .csv in that layout, or a Blooket spreadsheet import template exactly as Blooket gives it.
@@ -208,6 +216,28 @@ Both modes reward accuracy: a wrong answer resets the pupil's streak and pauses 
 
 Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luck out of the result, rank by correct answers or accuracy instead.
 
+## More live modes
+
+Every mode asks the same questions and only rewards right answers. Choose one under **Choose the game**; its rules and options appear below it.
+
+- **Whack-a-Mole:** after each right answer, moles pop up for a few seconds for bonus points.
+- **Tower Climb:** each right answer adds floors (more on a streak). A wrong answer knocks the top floor off.
+- **Grand Prix:** each right answer drives the car 1 km, more on a streak. The game ends when everyone reaches the finish (20 km by default) or time runs out.
+- **Gold Rush:** each right answer opens one of three chests: gold, a big find, a double, +25%, an empty chest, a leaky one, or a steal from another pupil. Turn steals off in the options.
+- **Snowball Fight:** scored like Classic. Every 3 right in a row earns a snowball. A pupil can throw one to freeze another for 5 seconds, and a pupil who has just been hit is safe for 20 seconds. Both times are options. You can stop all throws from the board.
+- **Factory:** right answers earn builds. Pupils place machines on 8 bays; each machine earns money every few seconds, upgrades double its output, and extra machines of the same kind add 25%. A wrong answer jams the factory for 5 seconds.
+- **Code Breakers:** pupils choose a password at the start. Each right answer opens one of three packets: secrets, a ×1.25 or ×1.5 multiplier, nothing, or a hack. A hack shows three passwords; guessing a rival's takes 20% of his secrets (an option). A wrong guess crosses that password off. A hacked pupil answers one question right to reboot.
+
+## Typed answers and challenges
+
+Under **Answers** in the setup, **Pupils type every answer** turns any set into typed answers for that game. Tick **Pupils can challenge a typed answer marked wrong** and a pupil can send his answer to you. Challenges appear beside the leaderboard: **Accept** credits him, **Accept for everyone** adds the answer to the accepted list for the rest of the game, and **Reject** leaves the marking as it was.
+
+## Class lists
+
+Class lists keep each pupil's full name and his record across games in a file on your computer, never online. Open **Class lists** from the top of the library to make one, see the class's chart, pupils flagged as falling behind, each pupil's history and the trickiest questions.
+
+When you host, open the class list in the lobby. Pupils then pick their name from the list as they join. Each pupil starts with up to five questions due for his own review (or all of them, or none), unscored, before the main game. At the end, **Save to class list** records the game in the file. Without a list, **To-review file** downloads the same review information for next time. Chrome and Edge save straight back to the file; other browsers download a new copy.
+
 ## What pupils see
 
 - They join at your site with the code and a first name. Names pass through a profanity filter, and two pupils can't use the same name at once.
@@ -219,11 +249,11 @@ Fish come in five tiers: Common, Uncommon, Rare, Epic and Legendary. To take luc
 
 ## Look
 
-Ludus uses a clean Apple-style look on its main pages: system font, white cards with soft shadows and pill buttons. Light and dark modes follow the device; the round button at the bottom left (top right on a phone) switches them and remembers the choice on that device. Subject games keep their own looks.
+Ludus uses a clean Apple-style look on its main pages: system font, white cards with soft shadows and pill buttons. Light and dark modes follow the device; the round button at the bottom left (top right on a phone) switches them and remembers the choice on that device. Subject games keep their own looks. Sets marked General, or with no subject, play in this look too.
 
 ## The demo
 
-`playludus.co.uk/demo.html` is a three-minute guided demo for showing Ludus to other teachers or schools. Visitors make nothing and sign in to nothing: they watch a set being written, join a Roman live quiz against a pretend class, play French Whack-a-mole and a castle tower defence, then see the teacher's view built from their own answers, the research and the privacy points. To open it, click the Ludus logo on any page and type **demo**, or type **DEMO** as the game code on the join page. The same file works offline, so it can go on a memory stick or into an email.
+`playludus.co.uk/demo.html` is a three-minute guided demo for showing Ludus to other teachers or schools. Visitors make nothing and sign in to nothing: they watch a set being written, join a Roman live quiz against a pretend class, play French Whack-a-mole and a castle tower defence, browse the eight live modes, type answers to maths questions and challenge one, then see the teacher's view built from their own answers, the research and the privacy points. To open it, click the Ludus logo on any page and type **demo**, or type **DEMO** as the game code on the join page. The same file works offline, so it can go on a memory stick or into an email.
 
 ## The research behind it
 
@@ -233,7 +263,7 @@ Each tour (the **?** button) has a **Why it works** note on the steps that descr
 
 **Live games:** pupils' names, answers and scores are held only on the teacher's laptop, and are never saved online. The browser keeps the last game for up to 3 hours so a closed tab can be reopened, then wipes it. They pass through the live-game service in transit without being stored. The only data stored online is teacher accounts and the question sets and folders teachers make. Download the results before closing the tab if you want to keep them.
 
-**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Classes hold class totals per question and no names. Deleting an assignment deletes its plays, and every play is deleted automatically a year after it happens (run `supabase/cleanup.sql` once in the Supabase SQL editor to switch this on).
+**Assignments and revision folders:** each play is saved online in the Supabase project (London): the pupil's first name and surname initial as typed, the score, and each answer. Nothing else is stored. Classes hold class totals per question and no names. Class lists with full names are files on the teacher's computer and are never uploaded. Deleting an assignment deletes its plays, and every play is deleted automatically a year after it happens (run `supabase/cleanup.sql` once in the Supabase SQL editor to switch this on).
 
 ## Le Petit Bistro (French restaurant game)
 

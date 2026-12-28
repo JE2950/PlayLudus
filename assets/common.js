@@ -147,8 +147,14 @@ L.said = (q, choice) => typeof choice === 'string' ? choice : (q.answers || [])[
 L.foldLetter = c => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 L.foldAnswer = s => L.foldLetter(String(s || '')).replace(/[’‘`]/g, "'").trim().replace(/[.!?;:,]+$/, '').replace(/\s+/g, ' ').trim().replace(/^(the|a|an|to) /, '');
 L.sameAnswer = (typed, answer) => !!String(typed || '').trim() && L.foldAnswer(typed) === L.foldAnswer(answer);
-/* Numbers: spaces, commas in big numbers and any kind of minus sign don't matter (1,000 = 1000; −5 = -5; 0.5 = .5) */
-L.numFold = s => String(s || '').replace(/[\s,]/g, '').replace(/[−–—]/g, '-');
+const VULGAR = { '½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3, '⅕': .2, '⅛': .125 };
+/* Numbers: spaces, commas in big numbers and any kind of minus sign don't matter (1,000 = 1000; −5 = -5; 0.5 = .5; 4½ = 4 1/2 = 4.5) */
+L.numFold = s => {
+  let t = String(s || '').trim().replace(/[−–—]/g, '-');
+  t = t.replace(/^(-?)(\d*)\s*([½¼¾⅓⅔⅕⅛])$/, (m, sg, i, f) => sg + String((+i || 0) + VULGAR[f]));
+  t = t.replace(/^(-?)(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/, (m, sg, i, n, d) => +d ? sg + String((+i || 0) + n / d) : m);
+  return t.replace(/[\s,]/g, '');
+};
 L.sameNumber = (typed, answer) => { const a = L.numFold(typed), b = L.numFold(answer), num = /^-?(\d+\.?\d*|\.\d+)$/; return num.test(a) && num.test(b) && parseFloat(a) === parseFloat(b); };
 /* Typed questions: every accepted answer, plus any the teacher accepted during this game */
 L.accepts = (q, extra) => [...(q.accept || [q.answers[q.correct]]), ...(extra || [])].map(a => String(a).trim()).filter(Boolean);

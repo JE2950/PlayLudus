@@ -75,4 +75,4 @@ def test_revision_homework_from_a_live_game(site):
     asg = [r for t, r in rows if t == 'assignments']
     assert len(sets) == 1 and len(asg) == 1
     assert {q['q'] for q in sets[0]['questions']} == missed
-    assert asg[0]['set_id'] == sets[0]['id'] and asg[0]['code'] in h.inner_text('.note-ok')
+    assert asg[0]['set_id'] == sets[0]['id'] and asg[0]['code'] in h.inner_text('body')

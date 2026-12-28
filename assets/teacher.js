@@ -267,13 +267,17 @@ const TOURS = {
     { sel: '[data-act="new-set"]', title: 'Make a set', text: 'Opens an empty set in the editor. Type questions in, or paste them from Excel or Quizlet. It saves as you go.' },
     { sel: '.card', title: 'Each set', ev: 'retrieval', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own, choosing from games such as Tower defence, Maze chase and Hangman while the code is open. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
     { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Games', ev: 'games', text: 'Le Petit Bistro and Officina Scribarum: the French restaurant game and the Latin scribes’ workshop, each with solo play, tutorials and class games.' },
+    { sel: '[data-act="fav"]', title: 'Favourites', text: 'The star keeps a set in Favourites at the top of the list, for the sets you use every week.' },
+    { sel: 'a[href="classlists.html"]', title: 'Class lists', ev: 'spacing', text: 'Your pupils’ full names and each one’s record across games, kept in a file on this computer. Use one when you host and pupils pick their name, then review their own weak questions first.' },
     { sel: '[data-act="assignments"]', title: 'Assignments', ev: 'repeat', text: 'Every code you have handed out, with each pupil’s plays, scores and the questions they keep getting wrong. Open a folder and use Share for revision to give pupils a choice of sets.' },
     { sel: '[data-act="help"]', title: 'Help on every page', text: 'Each page has its own short tour. Press this button, or the ? key, whenever you want it again. Arrow keys move through it and Esc closes it.' }
   ],
   edit: () => [
     { sel: '#set-title', title: 'Name the set', text: 'Pupils see this name on the board and in revision folders.' },
-    { sel: '#set-subject', title: 'Subject', text: 'Latin, French, Geography or History gives the game that subject’s look, music, runners and fishing treasures. Leave it on the first option and Ludus works the subject out from the questions. None keeps the house look.' },
+    { sel: '#set-subject', title: 'Subject', text: 'Latin, French, Geography or History gives the game that subject’s look, music, runners and fishing treasures. Leave it on the first option and Ludus works the subject out from the questions. General gives the clean house look, for maths, science or anything else.' },
     { sel: '.q', title: 'A question', ev: 'correct', text: 'Type the question, then two to four answers. The round button marks the right one. If two answers are the same, a warning appears, because pupils would only see one of them.' },
+    { sel: '.set-style', title: 'Multiple choice or typed', ev: 'generation', text: 'Typed makes every question a written answer. Change single questions with the button on each one.' },
+    { sel: '[data-act="q-type"]', title: 'Typed question', ev: 'generation', text: 'Pupils write the answer instead of picking it. Add other spellings that should count. Ludus forgives capitals, spaces and missing accents by itself.' },
     { sel: '.q-why summary', title: 'Explain the answer', ev: 'feedback', text: 'Open this under any question. Write why the right answer is right, and for each wrong answer what a pupil who picks it has got muddled. Pupils see it straight after answering, in live games and homework, and get a little longer to read it after a wrong answer.' },
     { sel: '.mis-in', title: 'Mistake types', ev: 'formative', text: 'Give a wrong answer a short label such as gender, case or tense. Labels you have used before are offered as you type. A class’s page then adds up how often each kind of mistake was made.' },
     { sel: '.q-pic, .pic-btn', title: 'Pictures', ev: 'pictures', text: 'Add a picture to the question, or press the picture button beside an answer to make that answer a picture. Pasting a picture’s web address into an answer box does the same. Use it for flags, maps and diagrams.' },
@@ -905,7 +909,7 @@ function renderEditor() {
       <div class="field"><label for="set-subject">Subject</label><select id="set-subject" data-field="subject">
         <option value="">${(() => { const d = THEME.detect(s); return d ? `${esc(THEME.label(d))} (worked out)` : 'Work it out'; })()}</option>
         ${THEME.list().map(k => `<option value="${k}" ${s.subject === k ? 'selected' : ''}>${esc(THEME.label(k))}</option>`).join('')}
-        <option value="none" ${s.subject === 'none' ? 'selected' : ''}>None</option></select></div>
+        <option value="none" ${s.subject === 'none' ? 'selected' : ''}>General (maths, science and the rest)</option></select></div>
       <div class="field"><label for="set-folder">Folder</label><select id="set-folder" data-field="folder">${opts}</select></div>
       ${hasTags ? `<div class="field"><label for="set-tags">Tags</label><input id="set-tags" class="in" data-field="tags" value="${esc((s.tags || []).join(', '))}" placeholder="e.g. Year 7, fractions"></div>` : ''}
       <button class="btn" data-act="play" data-id="${s.id}" ${ok ? '' : 'disabled'}>▶ Play solo</button>

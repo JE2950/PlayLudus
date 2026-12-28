@@ -184,6 +184,24 @@ h2{font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;margi
 .ev h3{margin:0;font-size:21px;letter-spacing:-.025em}
 .ev p{margin:0;color:var(--muted);line-height:1.45}
 .ev a{font-size:13px;line-height:1.4;margin-top:auto}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:8px}
+.modes .card{padding:16px;display:flex;flex-direction:column;gap:6px}
+.modes .pic{height:88px;border-radius:14px;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,var(--g1),var(--g2));overflow:hidden}
+.modes .pic img{width:100%;height:100%;object-fit:contain}
+.modes b{font-size:18px}
+.typed{padding:22px}
+.tq-k{color:#6e6e73;font-size:13px;font-weight:600;letter-spacing:.02em}
+.tq-q{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:6px 0 16px}
+#tqf{display:flex;gap:10px}
+#tqi{flex:1;font:inherit;font-size:19px;padding:12px 16px;border-radius:14px;border:1px solid rgba(0,0,0,.12);background:#fff;color:#1d1d1f;min-width:0}
+#tqi:focus{outline:3px solid rgba(0,113,227,.35);border-color:#0071e3}
+#tqv{margin-top:14px;min-height:40px}
+.tq-ok,.tq-no{padding:12px 16px;border-radius:14px;font-weight:600}
+.tq-ok{background:#e3f6e8;color:#1b7a34}.tq-no{background:#ffe5e3;color:#c4271c}
+.tq-v button{margin-top:10px}
+.teacher{margin-top:16px;padding:14px;border-radius:14px;background:#f5f5f7}
+.teacher small{display:block;color:#6e6e73;font-weight:600;margin-bottom:6px}
+.teacher .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .priv{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:10px}
 .priv .card b{display:block;font-size:19px;margin-bottom:6px}
 .close{text-align:center;min-height:calc(100vh - 220px);display:flex;flex-direction:column;justify-content:center;align-items:center}
@@ -223,7 +241,6 @@ h2{font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;margi
       <span style="left:58%;top:56%;background:#2f7a43;animation-delay:-4s;--r:4deg">the moat</span>
       <span style="left:83%;top:70%;background:#c4861a;animation-delay:-6s">Vesuvius</span>
     </div>
-    <p class="eyebrow">For teachers of Latin, French and the humanities</p>
     <h1>Ludus.</h1>
     <p class="lede">Quiz games your class will ask for, built on how memory works. Run them live in the lesson, set them as homework, and see exactly what your class needs next.</p>
     <div><button class="pill" data-next>Take the tour</button></div>
@@ -320,7 +337,7 @@ h2{font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;margi
     <p class="lede" style="max-width:60ch">Tower defence keeps pupils answering: each right answer earns a build, and the invaders keep coming. Play it live with one map for the whole class, or as homework.</p>
     <div class="castle">
       <div class="tdwrap"><canvas id="td" width="960" height="640" aria-label="Tower defence map"></canvas><div class="tdmsg" id="tdmsg">Answer a question to earn your first build</div>
-        <div class="tdover" id="tdover" hidden><div><h3 id="tdoh" style="margin:0 0 8px;font-size:26px"></h3><p class="hint" id="tdop" style="margin:0 0 16px"></p><button class="pill" data-next>Next: what the teacher sees ›</button></div></div></div>
+        <div class="tdover" id="tdover" hidden><div><h3 id="tdoh" style="margin:0 0 8px;font-size:26px"></h3><p class="hint" id="tdop" style="margin:0 0 16px"></p><button class="pill" data-next>Next: more ways to play ›</button></div></div></div>
       <div class="tdq">
         <div class="tokens"><i></i><span id="tok">0 builds</span><span style="margin-left:auto">❤️ <span id="lives">10</span></span></div>
         <div class="towerpick" id="tpick"></div>
@@ -332,10 +349,40 @@ h2{font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;margi
   </div>
 </section>
 
+<!-- 5b Live modes -->
+<section class="scene" data-name="Live modes">
+  <div class="wrap">
+    <p class="eyebrow">Step 5</p>
+    <h2>Eight ways to play live.</h2>
+    <p class="lede" style="max-width:62ch">Every mode asks the same questions. Only the reward changes: gold to dig up, a factory to build, passwords to crack, a race to win. Pick one in the lobby and the board follows.</p>
+    <div class="modes" id="modes"></div>
+    <p class="hint" style="margin:18px 0 90px">Maths, science or anything else? Choose General and the game takes this clean look, with no Roman or French dressing.</p>
+  </div>
+</section>
+
+<!-- 5c Typed answers -->
+<section class="scene" data-name="Type it">
+  <div class="wrap row">
+    <div class="grow" style="flex:1 1 300px">
+      <p class="eyebrow">Step 6</p>
+      <h2>Type the answer, not just pick it.</h2>
+      <p class="lede">Make any question a typed one. Ludus forgives capitals, spare spaces and 0.5 for ½. If a pupil thinks the marking is wrong, they challenge it, and you decide from the board.</p>
+      <p class="hint">Try it: type the answer and press Enter. Then try a wrong one and challenge it.</p>
+    </div>
+    <div class="grow card typed" style="flex:1 1 380px">
+      <div class="tq-k">Question <span id="tqn">1</span> of 3</div>
+      <div class="tq-q" id="tqq"></div>
+      <form id="tqf" autocomplete="off"><input id="tqi" placeholder="Type your answer" aria-label="Your answer"><button class="pill" type="submit">Check</button></form>
+      <div id="tqv"></div>
+      <div class="teacher" id="tqteach" hidden><small>On the teacher’s board</small><div id="tqtb"></div></div>
+    </div>
+  </div>
+</section>
+
 <!-- 6 Teacher view -->
 <section class="scene" data-name="Insight">
   <div class="wrap">
-    <p class="eyebrow">Step 5</p>
+    <p class="eyebrow">Step 7</p>
     <h2>See what your class needs next.</h2>
     <p class="lede" style="max-width:62ch">Here is your play so far, added to an imaginary class of 27. Ludus shows which wrong answers they chose and what those choices reveal, and schedules each question to come back after a growing gap.</p>
     <div class="dash" id="dash"></div>
@@ -364,7 +411,8 @@ h2{font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;margi
       <div class="card"><b>Results expire</b><span class="hint">Homework results delete themselves after a year.</span></div>
       <div class="card"><b>No shop, no coins</b><span class="hint">Points live inside the game and end with it. Nothing to buy, collect or chase at midnight.</span></div>
       <div class="card"><b>Light on wifi</b><span class="hint">Pages load in about half a megabyte and run in any modern browser.</span></div>
-      <div class="card"><b>Every subject its own look</b><span class="hint">Roman, French, castle and geography themes, painted rather than clip art.</span></div>
+      <div class="card"><b>Every subject its own look</b><span class="hint">Roman, French, castle and geography themes, painted rather than clip art, and a clean General look for maths and science.</span></div>
+      <div class="card"><b>Class lists stay on your laptop</b><span class="hint">Full names and each pupil’s record live in a file on your computer, never online. Pupils pick their name when they join.</span></div>
     </div>
   </div>
 </section>
@@ -727,7 +775,51 @@ function tdDraw() {
 }
 
 /* ---------- 6. Teacher view, built from the visitor's answers ---------- */
-ENTER[6] = t => {
+
+/* Live modes gallery */
+const MODES = [['Classic', 'Points and streaks, the quick quiz.', '🏁', '#4f8bff', '#2343c4', ''],
+  ['Gold Rush', 'Right answers open a chest: gold, a double, or a steal.', '💰', '#ffb340', '#ea6a12', 'gold-generic-chest'],
+  ['Code Breakers', 'Pick a password, open packets, hack a rival.', '🔐', '#3cc3e6', '#1c6fd0', 'crypto-generic-packet'],
+  ['Factory', 'Build machines that earn while you answer.', '🏭', '#a07bff', '#5b35c9', 'factory-generic-floor'],
+  ['Grand Prix', 'Each right answer moves your car up the track.', '🏎️', '#e0475b', '#9b1c3a', 'race-generic-car1'],
+  ['Tower Climb', 'Stack a floor for every right answer.', '🏗️', '#2fc18c', '#0b7a63', 'climb-generic-floor-a'],
+  ['Snowball Fight', 'Earn snowballs and freeze the leader. The teacher can turn throws off.', '❄️', '#7fd3ff', '#2f7fd6', 'snow-generic-snowball'],
+  ['Whack-a-Mole', 'Answer, then hit the moles for bonus points.', '🔨', '#c99a6b', '#7a4b23', '']];
+ENTER[6] = () => {
+  $('#modes').innerHTML = MODES.map(([n, d, em, g1, g2, art]) => `<div class="card"><div class="pic" style="--g1:${g1};--g2:${g2}">${art ? `<img src="assets/modes/${art}.webp" alt="" onerror="this.replaceWith(document.createTextNode('${em}'))">` : em}</div><b>${n}</b><span class="hint">${d}</span></div>`).join('');
+};
+
+/* Typed answers with a challenge */
+const TYPED = [['7 × 8', ['56']], ['Half of 9', ['4.5', '4½', '4 1/2']], ['The chemical symbol for sodium', ['Na']]];
+const TQ = {};
+const fold = x => String(x).toLowerCase().replace(/½/g, '.5').replace(/\s+1\/2/g, '.5').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+ENTER[7] = () => { TQ.i = 0; TQ.tries = 0; tqShow(); };
+function tqShow() {
+  const [q] = TYPED[TQ.i];
+  $('#tqn').textContent = TQ.i + 1; $('#tqq').textContent = q; $('#tqv').innerHTML = ''; $('#tqteach').hidden = true;
+  const inp = $('#tqi'); inp.value = ''; inp.disabled = false; setTimeout(() => inp.focus({ preventScroll: true }), 300);
+}
+function tqNext() { if (TQ.i < TYPED.length - 1) { TQ.i++; tqShow(); } else { $('#tqv').innerHTML = '<div class="tq-ok">All three done. That is typed answers.</div><p style="margin-top:12px"><button class="pill" data-next>Next: what the teacher sees ›</button></p>'; } }
+$('#tqf').onsubmit = e => {
+  e.preventDefault();
+  const v = $('#tqi').value.trim(); if (!v) return;
+  const [q, acc] = TYPED[TQ.i];
+  const ok = acc.some(a => fold(a) === fold(v) || (+fold(a).replace(/^\./, '0.') === +fold(v).replace(/^\./, '0.') && !isNaN(+fold(v))));
+  LOG.push({ game: 'typed', q, pick: v, right: ok });
+  $('#tqi').disabled = true;
+  if (ok) { $('#tqv').innerHTML = `<div class="tq-v"><div class="tq-ok">Correct.</div><button class="pill" id="tqgo">Next question</button></div>`; $('#tqgo').onclick = tqNext; return; }
+  $('#tqv').innerHTML = `<div class="tq-v"><div class="tq-no">Not quite. The answer is ${esc(acc[0])}.</div><button class="pill grey" id="tqch">Challenge this marking</button> <button class="pill" id="tqgo">Next question</button></div>`;
+  $('#tqgo').onclick = tqNext;
+  $('#tqch').onclick = () => {
+    $('#tqch').disabled = true; $('#tqch').textContent = 'Sent to your teacher';
+    $('#tqteach').hidden = false;
+    $('#tqtb').innerHTML = `<b>Pupil</b> typed “${esc(v)}” for “${esc(q)}”.<div class="row2"><button class="pill" id="tqa">Accept</button><button class="pill grey" id="tqr">Reject</button></div>`;
+    $('#tqa').onclick = () => { acc.push(v); $('#tqtb').innerHTML = `Accepted. “${esc(v)}” now counts as right for everyone, and the points arrive.`; };
+    $('#tqr').onclick = () => { $('#tqtb').innerHTML = 'Rejected. The pupil sees the right answer again.'; };
+  };
+};
+
+ENTER[8] = t => {
   const rome = LOG.filter(l => l.game === 'rome'), all = LOG.length, right = LOG.filter(l => l.right).length;
   // The hardest Roman question: one you got wrong, else the first
   const mine = rome.find(l => !l.right), qi = mine ? mine.qi : 0, Q = ROME[qi];
@@ -774,7 +866,7 @@ const EV = [
 $('#ev').innerHTML = EV.map(([k, c, h, p, cite, url]) => `<div class="card"><span class="k" style="color:${c}">${k}</span><h3>${esc(h)}</h3><p>${esc(p)}</p><a href="${url}" target="_blank" rel="noopener">${esc(cite)}</a></div>`).join('');
 
 /* ---------- 9. Close ---------- */
-ENTER[9] = () => {
+ENTER[11] = () => {
   const n = LOG.length, r = LOG.filter(l => l.right).length;
   $('#closeLede').textContent = n ? `You answered ${n} questions in three games and saw what a teacher would do next. Bring it to your classroom.` : 'Bring it to your classroom.';
 };

@@ -310,6 +310,7 @@ function refreshMode() {
 }
 // After a right answer some modes ask for a choice (a chest, a packet, a hack) before the next question
 const mPending = r => { const md = MD(); if (!md || !r || !r.right) return false; if (r.prompt && !S.act) return true; return !!(S.act && (S.act.targets || S.act.hack)); };
+const mOwnNext = r => { const md = MD(); return !!(md && r && r.right && r.prompt && S.act && md.ui.outcome); };   // the prompt's outcome carries its own Next button
 function mPromptHTML(r) {
   const md = MD(); if (!md || !r) return '';
   if (r.prompt && !S.act && md.ui.prompt) return md.ui.prompt(r, S);
@@ -481,7 +482,7 @@ function render() {
         ? `<div class="verdict good pop"><div><h3>Correct!${MD() && MD().ui.gainText ? ' ' + MD().ui.gainText(r) : r.gain ? ' +' + r.gain : ''}</h3><p>Streak ${r.streak}${MD() ? '' : ' · ' + fmtMult(multFor(r.streak))}${r.note ? ' · ' + esc(r.note) : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
         : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>${S.q.typed ? 'The answer is shown above.' : 'The right answer is highlighted.'}${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
       h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(true) : answersHTML(true)}
-        ${verdict}${r.canChallenge ? (S.challenged === r.logAt ? `<p class="hint chal-sent">${esc(S.chalNote)}</p>` : `<button class="btn small ghost chal-btn" data-act="challenge" title="Ask your teacher to check this answer">Challenge this marking</button>`) : ''}${mPending(r) ? '' : `<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button>`}</div>${mPromptHTML(r)}</div>${modePanel()}</div>`;
+        ${verdict}${r.canChallenge ? (S.challenged === r.logAt ? `<p class="hint chal-sent">${esc(S.chalNote)}</p>` : `<button class="btn small ghost chal-btn" data-act="challenge" title="Ask your teacher to check this answer">Challenge this marking</button>`) : ''}${mPending(r) || mOwnNext(r) ? '' : `<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button>`}</div>${mPromptHTML(r)}</div>${modePanel()}</div>`;
       break;
     }
     case 'timeup': h = `<div class="wrap play">${hud()}<div class="stage center pop"><h1 style="font-size:clamp(32px,6vw,52px)">Time’s up!</h1><p class="hint">Look at the board for the results.</p></div></div>`; break;
