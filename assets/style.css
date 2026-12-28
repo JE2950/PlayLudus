@@ -1094,3 +1094,28 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .guide-list{margin:6px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45}
 .chip.warn{background:var(--bad-soft);color:var(--bad)}
 .waiting{margin-bottom:18px}
+/* ---------- Class lists ---------- */
+.cl-box{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.cl-box.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+.cl-box h3{margin:2px 0 4px;font-size:20px}
+.cl-recent{display:inline-flex;gap:2px}
+.cl-new{display:flex;flex-direction:column;gap:10px;max-width:520px}
+.cl-new textarea{width:100%;font:inherit}
+.review-banner{display:flex;gap:10px;align-items:center;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:12px;padding:8px 14px;font-weight:600;margin-bottom:10px}
+.pick-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:50vh;overflow:auto}
+.pick-names button{padding:12px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+.pick-names button:hover{border-color:var(--accent)}
+.cl-tabs{margin:0 0 16px}
+.cl-card{margin-bottom:16px}
+.cl-chart{width:100%;height:auto;max-height:240px}
+.cl-chart .grid{stroke:var(--line);stroke-width:1}
+.cl-chart .ln{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round}
+.cl-chart .pt{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
+.cl-chart .ax{font-size:11px;fill:var(--muted)}
+.cl-flags{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.cl-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:12px}
+.cl-qs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.cl-names{list-style:none;padding:0;margin:0 0 16px;display:flex;flex-direction:column;gap:6px;max-width:560px}
+.cl-names li{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.cl-names li.off{opacity:.55}
+.th-sort{border:0;background:none;font:inherit;font-weight:700;color:inherit;cursor:pointer;padding:0}

@@ -54,7 +54,8 @@ async function boot() {
     code: null, setId, title: data.title || 'Untitled set', questions,
     subject: THEME.subjectFor(data), kx: null,
     settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0, answers: 'pick', challenges: true },
-    accepted: {}, challenges: [],   // typed answers: extra answers accepted this game, and pupils' challenges
+    accepted: {}, challenges: [],
+    roster: null, rosterName: '', review: { how: 'open', n: 5 }, reviewFile: null,   // class list (names only) and review-first settings   // typed answers: extra answers accepted this game, and pupils' challenges
     paused: false, pausedAt: null,
     biggest: null, frenzyUntil: null, nextFrenzyAt: null,
     phase: 'setup', endAt: null, startedAt: null, endedAt: null,
@@ -92,6 +93,7 @@ function subscribe(name, handlers) {
 const send = (ch, event, payload) => ch && ch.send({ type: 'broadcast', event, payload }).catch(() => {});
 
 async function openLobby() {
+  CF.recent().then(r => { ui.cfRecent = r; if (G.phase === 'lobby') render(); });
   lobby = await subscribe(LB.lobbyChannel(G.code), { join: onJoin });
   return !!lobby;
 }
@@ -147,6 +149,13 @@ function dealBoard(p) {
 function deal(p) {
   p.hang = null; p.jumble = null;
   if (boardStyle()) return dealBoard(p);
+  // Review first: the questions this pupil got wrong last time, before the game proper
+  p.inReview = !!(p.review && p.review.length);
+  if (p.inReview) {
+    p.cur = p.review.shift(); p.seq++;
+    const rq = qById(p.cur), ridx = rq ? rq.answers.map((_, i) => i) : [];
+    p.perm = G.settings.shuffle ? shuffle(ridx) : ridx; return;
+  }
   if (!p.deck.length) {
     p.deck = shuffle((playable().length ? playable() : G.questions).map(q => q.id));
     if (p.deck.length > 1 && p.deck[0] === p.last) p.deck.push(p.deck.shift());
@@ -169,7 +178,7 @@ function qPayload(p) {
   const q = qById(p.cur);
   if (!q) return null;
   const perm = p.perm && p.perm.length === q.answers.length ? p.perm : q.answers.map((_, i) => i);
-  const base = { seq: p.seq, q: q.q, image: q.image };
+  const base = { seq: p.seq, q: q.q, image: q.image, review: p.inReview ? { n: (p.reviewLog || []).length + 1, of: p.reviewTotal } : undefined };
   // Word games: no answer choices. Anagram gets the letters jumbled; Hangman the shape, with the letters found so far.
   const st = playStyle(), a = String(q.answers[q.correct]);
   if (st === 'type') return base;
@@ -200,6 +209,13 @@ async function onJoin(m) {
   // Replies go out on the lobby, addressed by the pupil's public key. They carry nothing another pupil could use.
   const reply = body => send(lobby, 'joined', { to: m.pub, hpub: G.kx.pub, ...body });
   if (G.phase === 'ended') return reply({ ok: false, msg: 'This game has finished.' });
+  // With a class list open, a pupil picks his name from it (names already in the game are left off)
+  if (G.roster && !Object.values(G.pupils).some(x => x.pub === m.pub)) {
+    const taken = new Set(Object.values(G.pupils).map(x => x.rid));
+    const match = G.roster.find(r => LB.foldAnswer(r.name) === LB.foldAnswer(m.name || '') && !taken.has(r.id));
+    if (!match) return reply({ ok: false, pick: G.roster.filter(r => !taken.has(r.id)).map(r => r.name), msg: 'Pick your name from the class list.' });
+    m.name = match.name; m.rid = match.id;
+  }
   const chk = LB.checkName(m.name);
   if (!chk.ok) return reply({ ok: false, msg: chk.msg });
   if (G.blocked.includes(m.pub) || G.blockedNames.includes(chk.name.toLowerCase())) return reply({ ok: false, msg: 'Your teacher has removed you from this game.' });
@@ -222,6 +238,7 @@ async function onJoin(m) {
       same.pub = m.pub; same.chan = chan; same.allowRejoinUntil = 0; p = same;   // score kept
     } else {
       p = newPupil(chk.name, m.pub, chan);
+      if (m.rid) p.rid = m.rid;
       G.pupils[p.pid] = p; placeInTeam(p);
       if (G.phase === 'playing') deal(p);
     }
@@ -337,6 +354,14 @@ function onLetter(pid, m) {
 }
 function mark(p, q, right, choice, extra) {
   const ch = chans.get(p.pid);
+  if (p.inReview) {
+    // A review answer: no points, no stats; just the answer, the explanation and on to the next
+    (p.reviewLog = p.reviewLog || []).push([CF.qkey(q), LB.ansText(LB.said(q, choice)), right, Date.now()]);
+    const seq = p.seq; deal(p);
+    p.lastResult = { seq, ...extra, right, review: true, answer: q.answers[q.correct], gain: 0, score: p.score, streak: p.streak, lost: 0, answered: p.answered, correct: p.correct,
+      lockMs: right ? 0 : 1500, next: qPayload(p), why: LB.whyFor(q, choice, right) || undefined, reviewDone: !p.inReview };
+    send(ch, 'result', p.lastResult); persist(); liveRender(); return;
+  }
   const { gain, catchMade } = score(p, q, right, choice);
   const seq = p.seq;
   deal(p);
@@ -418,8 +443,79 @@ async function startGame() {
   G.endAt = G.settings.minutes ? Date.now() + G.settings.minutes * 60000 : null;
   G.nextFrenzyAt = fishing() ? Date.now() + 120000 + Math.random() * 60000 : null;
   if (classMode()) { G.endAt = null; G.cls = { order: shuffle(G.questions.map(q => q.id)).slice(0, G.settings.clsCount || 20), i: -1 }; return clsNext(); }
-  Object.values(G.pupils).forEach(p => { if (!p.cur) deal(p); send(chans.get(p.pid), 'state', stateFor(p)); });
+  setReviews();
+  Object.values(G.pupils).forEach(p => { if (!p.cur || p.review) deal(p); send(chans.get(p.pid), 'state', stateFor(p)); });
   startTick(); persist(true); render();
+}
+/* ---------- class lists and review-first ---------- */
+// Each pupil's questions to go over first: from the class list's history, or from a To-review file (matched by name)
+function setReviews() {
+  if (boardStyle() || classMode()) return;
+  const how = G.review.how, n = G.review.n;
+  Object.values(G.pupils).forEach(p => {
+    let ids = [];
+    if (how !== 'off' && ui.cf && p.rid) ids = CF.reviewFor(ui.cf.data, p.rid, G.questions, how, n);
+    else if (how !== 'off' && G.reviewFile) {
+      const keys = G.reviewFile.pupils[Object.keys(G.reviewFile.pupils).find(k => LB.foldAnswer(k) === LB.foldAnswer(p.name))] || [];
+      const byKey = new Map(G.questions.map(q => [CF.qkey(q), q.id]));
+      ids = keys.map(k => byKey.get(k)).filter(Boolean).slice(0, n);
+    }
+    p.review = ids; p.reviewTotal = ids.length; p.reviewLog = [];
+  });
+}
+function useClass(cf) {
+  ui.cf = cf; ui.cfErr = '';
+  G.roster = CF.live(cf.data).map(x => ({ id: x.id, name: x.name })); G.rosterName = cf.data.name;
+  G.reviewFile = null; persist(); render();
+}
+async function classAction(fn) {
+  try { await fn(); } catch (e) { if (e && e.name === 'AbortError') return; ui.cfErr = (e && e.message) || 'That didn’t work.'; render(); }
+}
+// The finished game goes into the class list: each pupil's answers, review answers and time per answer
+async function saveToClassList() {
+  if (!ui.cf || G.cfSaved) return;
+  const qs = new Map();
+  const players = Object.values(G.pupils).filter(p => p.rid).map(p => {
+    const answers = (p.log || []).map(e => { const q = qById(e.qid); if (!q) return null; const k = CF.qkey(q); qs.set(k, { key: k, q: LB.qText(q), a: LB.ansText(q.answers[q.correct]) }); return [k, LB.ansText(LB.said(q, e.choice)), !!e.right, e.at]; }).filter(Boolean);
+    const span = answers.length > 1 ? (answers[answers.length - 1][3] - answers[0][3]) / (answers.length - 1) : 0;
+    return { pupil: p.rid, nick: p.name, answers, review: p.reviewLog || [], ms: Math.round(span) };
+  });
+  CF.record(ui.cf.data, { at: G.startedAt || Date.now(), title: G.title, setId: G.setId, mode: G.settings.mode, players, questions: [...qs.values()] });
+  try { const how = await CF.save(ui.cf); G.cfSaved = how; } catch (e) { G.cfSaved = 'error'; ui.cfErr = e.message; }
+  persist(true); if (G.phase === 'ended') render();
+}
+// Without a class list: a small file listing each pupil's questions to go over next time
+function reviewFileDownload() {
+  const pupils = {};
+  Object.values(G.pupils).forEach(p => {
+    const open = new Map();
+    [...(p.reviewLog || []).map(a => [a[0], a[2]]), ...(p.log || []).map(e => { const q = qById(e.qid); return q ? [CF.qkey(q), !!e.right] : null; }).filter(Boolean)].forEach(([k, ok]) => ok ? open.delete(k) : open.set(k, 1));
+    if (open.size) pupils[p.name] = [...open.keys()];
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(CF.reviewFile(G.title, G.setId, pupils))], { type: 'application/json' }));
+  a.download = `${G.title.replace(/[\\/:*?"<>|]/g, '')} - to review.json`; document.body.appendChild(a); a.click(); a.remove();
+}
+function classListHTML() {
+  if (classMode() || boardStyle()) return '';
+  const rv = `<div class="field"><label for="rv-how">Review first</label><select id="rv-how">${[['off', 'Off'], ['last', 'Last game’s mistakes'], ['open', 'Every mistake not yet put right']].map(([k, l]) => `<option value="${k}" ${G.review.how === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label for="rv-n">Up to</label><select id="rv-n">${[3, 5, 8, 10].map(n => `<option value="${n}" ${G.review.n === n ? 'selected' : ''}>${n} questions</option>`).join('')}</select></div>`;
+  if (G.roster) return `<section class="cl-box on"><div><span class="qlabel">Class list</span><h3>${esc(G.rosterName)} <span class="hint">${G.roster.length} pupils</span></h3>
+      <p class="hint" style="margin:0">Pupils pick their name from the list. ${ui.cf ? 'At the end, the game is added to the file.' : 'The file isn’t open on this laptop any more: open it again to save this game to it.'}</p></div>
+      <div class="ed-row">${rv}<button class="btn small ghost" data-act="cl-close">Close the list</button></div>${ui.cfErr ? `<p class="err" role="alert">${esc(ui.cfErr)}</p>` : ''}</section>`;
+  const recent = ui.cfRecent || [];
+  return `<section class="cl-box"><div><span class="qlabel">Class list · optional</span>
+      <p class="hint" style="margin:4px 0 0">Open your class list to keep a record of this game and give each pupil the questions he got wrong last time first. Pupils pick their name from the list. The file stays on your computer: nothing in it goes online.</p></div>
+    ${ui.newList ? `<form class="cl-new" id="cl-new"><div class="field"><label for="cl-name">Class</label><input class="in" id="cl-name" maxlength="60" placeholder="e.g. 7B Latin" required></div>
+        <div class="field"><label for="cl-names">Pupils’ names, one per line</label><textarea id="cl-names" rows="6" placeholder="Hugo B&#10;Alfie M" required></textarea></div>
+        <p class="hint" style="margin:0">First names with a surname initial. Never full surnames. ${CF.supported ? 'Save it in your school OneDrive so it’s backed up.' : 'Your browser downloads the file: keep it in your school OneDrive and open it next time.'}</p>
+        <div class="ed-row"><button class="btn primary small">Make the class list</button><button type="button" class="btn small ghost" data-act="cl-new-cancel">Cancel</button></div></form>`
+    : `<div class="ed-row">${recent.map(c => `<span class="cl-recent"><button class="btn small" data-act="cl-open" data-id="${c.id}">${esc(c.name)}</button><button class="btn small ghost" data-act="cl-forget" data-id="${c.id}" aria-label="Forget ${esc(c.name)}" title="Forget">✕</button></span>`).join('')}
+        ${CF.supported ? `<button class="btn small" data-act="cl-pick">${recent.length ? 'Another class list…' : 'Open a class list…'}</button>` : `<label class="btn small">Open a class list…<input type="file" id="cl-file" accept=".json,application/json" class="sr"></label>`}
+        <button class="btn small ghost" data-act="cl-new">+ New class list</button>
+        <label class="btn small ghost">${G.reviewFile ? `To-review file: ${Object.keys(G.reviewFile.pupils).length} pupils ✓` : 'Or use a To-review file'}<input type="file" id="rv-file" accept=".json,application/json" class="sr"></label></div>
+      ${G.reviewFile ? `<div class="ed-row">${rv}</div>` : ''}`}
+    ${ui.cfErr ? `<p class="err" role="alert">${esc(ui.cfErr)}</p>` : ''}</section>`;
 }
 function endGame() {
   if (G.phase !== 'playing' && G.phase !== 'lobby') return;
@@ -427,7 +523,7 @@ function endGame() {
   window.APP.loadXLSX().catch(() => {});
   Object.values(G.pupils).forEach(p => send(chans.get(p.pid), 'state', stateFor(p)));
   persist(true); ui.confirmEnd = false; render();
-  saveClass();
+  saveClass(); saveToClassList();
 }
 // The class's totals for each question go into its review schedule (no names)
 async function saveClass() {
@@ -1031,6 +1127,7 @@ function lobbyHTML() {
         <div class="names">${list.filter(p => p.team === i).map(p => `<button class="name-chip pop" data-act="ask-kick" data-id="${p.pid}" title="Remove ${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('')}</div>`
     : `<div class="names">${list.length ? list.map(p => `<button class="name-chip pop" data-act="ask-kick" data-id="${p.pid}" title="Remove ${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<p class="hint">Waiting for pupils to join…</p>'}</div>`}
     ${kickConfirm()}
+    ${classListHTML()}
   </div>`;
 }
 function kickConfirm() {
@@ -1133,6 +1230,11 @@ function endedHTML() {
     <div class="main-head"><div><span class="qlabel">Game over · ${esc(G.title)}</span><h1 style="font-size:clamp(32px,5vw,52px)">Results</h1></div>
       <div class="head-acts"><button class="btn primary" data-act="download">⇩ Download results</button><button class="btn" data-act="weak-open" title="A printable page for each pupil with the questions he got wrong">🖨 Weakness sheets</button><button class="btn" data-act="download-csv" title="One row per pupil per question, for importing into another program">⇩ Pupil weaknesses (CSV)</button><button class="btn" data-act="revise" ${G.revised && !G.revised.err ? 'disabled' : ''} title="A new set of every question the class got wrong, most-missed first, with its own homework code">📝 Revision homework from mistakes</button><button class="btn" data-act="again">Play again</button></div></div>
     ${G.classSaved ? `<div class="${G.classSaved.err ? 'note-bad' : 'note-ok'}" style="padding:12px 16px;border-radius:var(--r)">${G.classSaved.err ? `Couldn’t save to ${esc(G.classSaved.name)}’s review schedule. Check your connection, then click <button class="btn small" data-act="class-retry">Try again</button>` : `Saved to ${esc(G.classSaved.name)}’s review schedule: ${G.classSaved.n} question${G.classSaved.n === 1 ? '' : 's'}. Each comes back when it is due.`}</div>` : ''}
+    ${G.roster ? `<div class="${G.cfSaved === 'error' ? 'note-bad' : 'note-ok'}" style="padding:12px 16px;border-radius:var(--r)">${!ui.cf ? `This game used the class list ${esc(G.rosterName)}, but the file isn’t open on this laptop any more, so the game wasn’t added to it.`
+      : G.cfSaved === 'saved' ? `Added to the class list ${esc(G.rosterName)}. Each pupil’s mistakes come up first next time.`
+      : G.cfSaved === 'downloaded' ? `The updated class list ${esc(G.rosterName)} has downloaded. Replace your old copy with it. <button class="btn small" data-act="cl-download">Download again</button>`
+      : G.cfSaved === 'error' ? `Couldn’t save the class list: ${esc(ui.cfErr || '')} <button class="btn small" data-act="cl-save">Try again</button>` : 'Saving to the class list…'}</div>`
+      : `<div class="note-ok" style="padding:12px 16px;border-radius:var(--r)">No class list this time. <button class="btn small" data-act="rv-download">⇩ To-review file</button> Upload it in the lobby of your next game and each pupil goes over the questions he got wrong first.</div>`}
     ${G.revised ? `<div class="note-ok" style="padding:12px 16px;border-radius:var(--r)">${G.revised.err ? 'Couldn’t make the revision homework. Check your connection and try again.' : G.revised.n ? `Revision homework made: ${G.revised.n} question${G.revised.n === 1 ? '' : 's'}, code <b>${esc(G.revised.code)}</b>, due in a week. Pupils go to ${esc(JOIN_URL)} and type the code. The new set and its results are in your <a href="teacher.html">library</a>.` : 'Nobody got a question wrong, so there is nothing to revise.'}</div>` : ''}
     ${G.settings.teams ? `<h2 class="side-h">Teams</h2>${teamsBarHTML()}<h2 class="side-h" style="margin-top:18px">Pupils</h2>` : ''}
     ${podium.length ? `<div class="podium">${podium.map((p, i) => `<div class="pod pod${i + 1}"><span class="pod-rank">${i + 1}</span><span class="pod-name">${esc(p.name)}</span><span class="pod-score">${G.settings.rankBy === 'points' ? (fishing() ? LB.fmtCatch(p.kg) : p.score.toLocaleString('en-GB') + ' pts') : G.settings.rankBy === 'correct' ? p.correct + ' correct' : Math.round(100 * acc(p)) + '%'}</span></div>`).join('')}</div>` : ''}
@@ -1245,6 +1347,15 @@ app.addEventListener('click', async e => {
   switch (act) {
     case 'tower-build': readSetup(); G.settings.towerBuild = t.dataset.tb; render(); break;
     case 'tower-mode': readSetup(); G.settings.towerMode = t.dataset.tm; render(); break;
+    case 'cl-open': classAction(async () => useClass(await CF.open(t.dataset.id))); break;
+    case 'cl-pick': classAction(async () => useClass(await CF.pick())); break;
+    case 'cl-forget': await CF.forget(t.dataset.id); ui.cfRecent = await CF.recent(); render(); break;
+    case 'cl-new': ui.newList = true; render(); break;
+    case 'cl-new-cancel': ui.newList = false; render(); break;
+    case 'cl-close': ui.cf = null; G.roster = null; G.rosterName = ''; persist(); render(); break;
+    case 'cl-save': saveToClassList(); break;
+    case 'cl-download': if (ui.cf) CF.download(ui.cf); break;
+    case 'rv-download': reviewFileDownload(); break;
     case 'answers': readSetup(); G.settings.answers = t.dataset.a; render(); break;
     case 'chal-ok': resolveChallenge(t.dataset.id, true, false); break;
     case 'chal-all': resolveChallenge(t.dataset.id, true, true); break;
@@ -1320,6 +1431,24 @@ app.addEventListener('click', async e => {
 });
 
 app.addEventListener('input', e => { if (e.target.id === 'music-vol') music.setVol(+e.target.value); });
+app.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'rv-how') { G.review.how = t.value; persist(); }
+  if (t.id === 'rv-n') { G.review.n = +t.value; persist(); }
+  if (t.id === 'cl-file' && t.files[0]) classAction(async () => useClass(await CF.fromFile(t.files[0])));
+  if (t.id === 'rv-file' && t.files[0]) classAction(async () => {
+    const d = JSON.parse(await t.files[0].text());
+    if (!CF.validReview(d)) throw new Error('That isn’t a To-review file from a Ludus game.');
+    G.reviewFile = d; ui.cfErr = ''; persist(); render();
+  });
+});
+app.addEventListener('submit', e => {
+  if (e.target.id !== 'cl-new') return;
+  e.preventDefault();
+  const name = document.getElementById('cl-name').value.trim(), names = document.getElementById('cl-names').value;
+  if (!CF.cleanNames(names).length) { ui.cfErr = 'Add at least one name.'; return render(); }
+  classAction(async () => { ui.newList = false; useClass(await CF.create(name, names)); if (!CF.supported) CF.download(ui.cf); });
+});
 document.addEventListener('keydown', e => {
   if (LB.tour.open()) return;
   if (e.key === '?' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && G) { LB.tour.start(HOST_TOURS[tourKey()]()); return; }

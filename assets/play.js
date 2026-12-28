@@ -48,7 +48,9 @@ async function join(code, name) {
   const lobby = await subscribe(LB.lobbyChannel(code), {
     joined: async m => {
       if (m.to !== k.pub || settled) return;
-      if (!m.ok) { settled = true; clearTimeout(t); sb.removeChannel(lobby); S.screen = 'join'; S.msg = String(m.msg || 'Couldn’t join.'); return render(); }
+      if (!m.ok) { settled = true; clearTimeout(t); sb.removeChannel(lobby); S.msg = String(m.msg || 'Couldn’t join.');
+        if (Array.isArray(m.pick)) { S.pick = m.pick.map(String).slice(0, 60); S.screen = 'pickname'; } else S.screen = 'join';
+        return render(); }
       let chan;
       try { if (!LB.kx.validPub(m.hpub)) throw 0; chan = await LB.kx.secret(k.priv, m.hpub, code); } catch (e) { return; }
       if (settled) return;
@@ -396,6 +398,10 @@ function render() {
   }
   switch (S.screen) {
     case 'join': h = joinHTML(); break;
+    case 'pickname': h = `<div class="gate"><div class="gate-card" style="max-width:640px">${LB.mark}<h1 style="font-size:24px">Which one are you?</h1>
+      <p class="hint" style="margin:0">Your teacher is using the class list. Tap your name.</p>
+      ${S.pick.length ? `<div class="pick-names">${S.pick.map(n => `<button data-act="pick-name" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<p>Every name on the list has joined. Ask your teacher.</p>'}
+      <button class="btn ghost small" data-act="leave">Back</button></div></div>`; break;
     case 'class': h = classHTML(); break;
     case 'connecting': h = `<div class="gate"><div class="gate-card center">${LB.mark}<h1 style="font-size:24px">Joining…</h1><p>Finding game ${esc(S.code)}</p></div></div>`; break;
     case 'lost': h = `<div class="gate"><div class="gate-card">${LB.mark}<h1 style="font-size:24px">Can’t reach your game</h1><p>Check the internet connection, then try again. If the game has finished, join a new one.</p>
@@ -411,7 +417,7 @@ function render() {
       break;
     }
     case 'question': case 'checking':
-      h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${S.answered + 1}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(false) : answersHTML(false)}
+      h = `<div class="wrap play">${hud()}<div class="stage pop">${S.q.review ? `<div class="review-banner">↺ Review ${S.q.review.n} of ${S.q.review.of}: a question you got wrong last time. No points, just practice.</div>` : `<span class="qlabel">Question ${S.answered + 1}</span>`}${LB.qHTML(S.q)}${S.q.typed ? typedHTML(false) : answersHTML(false)}
         <span class="hint">${S.screen === 'checking' ? 'Checking…' : S.q.typed ? 'Type your answer, then press Enter' : `Click an answer, or press 1–${S.q.answers.length}`}</span></div></div>`; break;
     case 'casting':
       h = `<div class="wrap play">${hud()}<div class="stage center cast-stage"><div class="rod" role="img" aria-label="Casting"></div><span class="qlabel">Casting…</span></div></div>`; break;
@@ -430,7 +436,9 @@ function render() {
         </div></div>`;
         break;
       }
-      const verdict = r.right
+      const verdict = r.review
+        ? `<div class="verdict ${r.right ? 'good' : 'bad'} pop"><div><h3>${r.right ? 'Right!' : 'Not quite'}</h3><p>${r.reviewDone ? 'Review done. Now the game proper.' : 'Review question: practice only.'}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
+        : r.right
         ? `<div class="verdict good pop"><div><h3>Correct! +${r.gain}</h3><p>Streak ${r.streak} · ${fmtMult(multFor(r.streak))}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
         : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>${S.q.typed ? 'The answer is shown above.' : 'The right answer is highlighted.'}${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
       h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(true) : answersHTML(true)}
@@ -495,6 +503,7 @@ app.addEventListener('click', e => {
   const act = t.dataset.act;
   if (act === 'answer') answer(+t.dataset.i);
   if (act === 'challenge') challenge();
+  if (act === 'pick-name') join(S.code, t.dataset.name);
   if (act === 'cls-answer') clsPick(+t.dataset.i);
   if (act === 'cls-bet') { S.bet = +t.dataset.bet; render(); }
   if (act === 'cls-life') send('life', { kind: t.dataset.kind });
