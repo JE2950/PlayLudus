@@ -15,7 +15,9 @@ L.ansText = a => (L.isImg(a) ? '[picture]' : String(a ?? ''));
 L.qText = q => (q && String(q.q || '').trim()) || (q && q.image ? '[picture]' : '');
 L.qHTML = q => `${q.image && L.safeSrc(q.image) ? `<img class="q-img" src="${L.esc(L.safeSrc(q.image))}" alt="Picture for this question" draggable="false">` : ''}${String(q.q || '').trim() ? `<div class="qtext">${L.esc(q.q)}</div>` : ''}`;
 L.hasImgAnswers = q => (q.answers || []).some(L.isImg);
-L.validQ = q => !!(q && (String(q.q || '').trim() || L.safeSrc(q.image)) && (q.answers || []).filter(a => String(a).trim()).length >= 2 && String((q.answers || [])[q.correct] ?? '').trim());
+L.validQ = q => !!(q && (String(q.q || '').trim() || L.safeSrc(q.image)) && (q.typed
+  ? (q.answers || []).some(a => String(a).trim())
+  : (q.answers || []).filter(a => String(a).trim()).length >= 2 && String((q.answers || [])[q.correct] ?? '').trim()));
 /* An image web address pasted where an answer goes becomes a picture answer */
 L.asAnswer = a => { const t = String(a ?? '').trim(); return /^https:\/\/\S+\.(png|jpe?g|gif|webp|svg)(\?\S*)?$/i.test(t) ? 'img:' + t : t; };
 L.rid = (n = 10) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); };
@@ -143,8 +145,37 @@ L.CATCH_ALIAS = {
 L.said = (q, choice) => typeof choice === 'string' ? choice : (q.answers || [])[choice];
 /* Typed answers: right if they match once case, accents, macrons, spare spaces, end punctuation and a leading 'the', 'a', 'an' or 'to' are set aside */
 L.foldLetter = c => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-L.foldAnswer = s => L.foldLetter(String(s || '')).replace(/[’‘`]/g, "'").replace(/[.!?;:,]+$/, '').replace(/\s+/g, ' ').trim().replace(/^(the|a|an|to) /, '');
+L.foldAnswer = s => L.foldLetter(String(s || '')).replace(/[’‘`]/g, "'").trim().replace(/[.!?;:,]+$/, '').replace(/\s+/g, ' ').trim().replace(/^(the|a|an|to) /, '');
 L.sameAnswer = (typed, answer) => !!String(typed || '').trim() && L.foldAnswer(typed) === L.foldAnswer(answer);
+/* Numbers: spaces, commas in big numbers and any kind of minus sign don't matter (1,000 = 1000; −5 = -5; 0.5 = .5) */
+L.numFold = s => String(s || '').replace(/[\s,]/g, '').replace(/[−–—]/g, '-');
+L.sameNumber = (typed, answer) => { const a = L.numFold(typed), b = L.numFold(answer), num = /^-?(\d+\.?\d*|\.\d+)$/; return num.test(a) && num.test(b) && parseFloat(a) === parseFloat(b); };
+/* Typed questions: every accepted answer, plus any the teacher accepted during this game */
+L.accepts = (q, extra) => [...(q.accept || [q.answers[q.correct]]), ...(extra || [])].map(a => String(a).trim()).filter(Boolean);
+L.typedRight = (text, q, extra) => L.accepts(q, extra).some(a => L.sameAnswer(text, a) || L.sameNumber(text, a));
+L.typedExact = (text, q, extra) => L.accepts(q, extra).some(a => String(text).trim().normalize('NFC') === a.normalize('NFC'));
+/* A set's questions ready to play: blank answers dropped, explanations kept in step with the answers.
+   A typed question keeps every accepted answer in q.accept; for games that show choices it borrows other questions' answers as options. */
+L.cleanQs = list => {
+  const qs = (list || []).filter(L.validQ).map(q => {
+    const base = { id: q.id, q: q.q, image: L.safeSrc(q.image) || undefined, why: String(q.why || '').trim() || undefined, src: q.src && q.src.s ? q.src : undefined };
+    if (q.typed) {
+      const accept = [...new Set(q.answers.map(a => String(a).trim()).filter(Boolean))];
+      return { ...base, typed: true, accept, answers: accept.slice(0, 1), correct: 0 };
+    }
+    const seen = new Set([String(q.answers[q.correct]).trim().toLowerCase()]);
+    const kept = q.answers.map((a, j) => [String(a), j]).filter(([a, j]) => a.trim() && (j === q.correct || !seen.has(a.trim().toLowerCase()) && seen.add(a.trim().toLowerCase())));
+    const along = arr => Array.isArray(arr) && arr.some(x => String(x || '').trim()) ? kept.map(k => String(arr[k[1]] || '')) : undefined;
+    return { ...base, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct), whys: along(q.whys), mis: along(q.mis) };
+  });
+  const pool = [...new Set(qs.map(q => String(q.answers[q.correct]).trim()))];
+  qs.forEach(q => {
+    if (!q.typed) return;
+    const main = q.accept[0];
+    q.answers = [main, ...L.shuffle(pool.filter(a => L.isImg(a) === L.isImg(main) && !q.accept.some(x => L.sameAnswer(a, x) || a === x))).slice(0, 3)];
+  });
+  return qs;
+};
 /* Answers a word game can use: written answers, not pictures or maths */
 L.wordAnswer = a => !L.isImg(a) && !/\$[^$]+\$/.test(String(a)) && /\p{L}/u.test(String(a)) && String(a).trim().length <= 40;
 /* The shape of an answer for Hangman: letters hidden, spaces and punctuation shown */

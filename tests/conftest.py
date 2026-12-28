@@ -68,7 +68,7 @@ class Site:
     def page(self, path, width=1280, height=900, wait=1500):
         p = self.ctx.new_page()
         p.set_viewport_size({'width': width, 'height': height})
-        p.on('pageerror', lambda e, u=path: self.errors.append(f'{u}: {e}'))
+        p.on('pageerror', lambda e, u=path: self.errors.append(f'{u}: {e} {getattr(e, "stack", "")[:300]}'))
         p.goto(self.base + path)
         p.wait_for_timeout(wait)
         return p

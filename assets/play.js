@@ -73,6 +73,7 @@ async function connect() {
   if (ch) { sb.removeChannel(ch); ch = null; }
   ch = await subscribe(LB.pupilChannel(S.code, S.chan), {
     state: onState, result: onResult, td: onTd, mresult: onMatchResult, letter: r => { if (arc && S.q && r.seq === S.q.seq && arc.letter) { S.q.shape = r.shape; S.q.misses = r.misses; arc.letter(r); } },
+    challenge: onChallengeResult,
     kicked: m => leave(m.cancelled ? 'Your teacher closed the game.' : 'Your teacher has removed you from this game.'),
     replaced: () => leave('You joined this game on another laptop.')
   });
@@ -257,6 +258,32 @@ function answer(j) {
   const seq = S.q.seq;
   retry(() => send('answer', { seq, choice: j }));
 }
+/* Typed questions: the pupil writes his answer */
+function typedAnswer(text) {
+  if (S.paused || S.screen !== 'question' || !S.q || !S.q.typed) return;
+  text = String(text || '').trim().slice(0, 80); if (!text) return;
+  S.typedText = text; S.screen = 'checking'; render();
+  const seq = S.q.seq;
+  retry(() => send('type', { seq, text }));
+}
+function typedHTML(done) {
+  const r = S.result;
+  if (done && r) return `<div class="typed-done ${r.right ? 'ok' : 'no'}"><div><span class="qlabel">You wrote</span><b>${esc(r.typed || S.typedText || '')}</b></div>${r.right && r.exact ? '' : `<div><span class="qlabel">${r.right ? 'Spelt' : 'Answer'}</span><b>${LB.ansHTML(r.answer)}</b></div>`}</div>`;
+  return `<form class="typed-form" id="typed-form"><label class="sr" for="typed-in">Your answer</label>
+    <input class="in typed-in" id="typed-in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Type your answer" ${S.screen === 'checking' ? `disabled value="${esc(S.typedText || '')}"` : 'data-autofocus'}>
+    <button class="btn primary" ${S.screen === 'checking' ? 'disabled' : ''}>${S.screen === 'checking' ? 'Checking…' : 'Check'}</button></form>`;
+}
+// A challenge goes to the teacher; the pupil carries on playing
+function challenge() {
+  const r = S.result; if (!r || !r.canChallenge || S.challenged === r.logAt) return;
+  S.challenged = r.logAt; S.chalNote = 'Sent to your teacher. Carry on: you’ll hear if it’s accepted.';
+  send('challenge', { at: r.logAt }); render();
+}
+function onChallengeResult(m) {
+  if (m.score != null) Object.assign(S, { score: m.score, correct: m.correct });
+  S.toast = m.status === 'accepted' ? `Your teacher accepted “${m.text}”${m.gain ? `: +${m.gain}` : ''}` : `Your teacher checked “${m.text}”: it stays wrong.`;
+  render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 4500);
+}
 function nextQuestion() {
   if (S.paused) return;
   if (Date.now() < (S.lockUntil || 0)) return;
@@ -384,8 +411,8 @@ function render() {
       break;
     }
     case 'question': case 'checking':
-      h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${S.answered + 1}</span>${LB.qHTML(S.q)}${answersHTML(false)}
-        <span class="hint">${S.screen === 'checking' ? 'Checking…' : `Click an answer, or press 1–${S.q.answers.length}`}</span></div></div>`; break;
+      h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${S.answered + 1}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(false) : answersHTML(false)}
+        <span class="hint">${S.screen === 'checking' ? 'Checking…' : S.q.typed ? 'Type your answer, then press Enter' : `Click an answer, or press 1–${S.q.answers.length}`}</span></div></div>`; break;
     case 'casting':
       h = `<div class="wrap play">${hud()}<div class="stage center cast-stage"><div class="rod" role="img" aria-label="Casting"></div><span class="qlabel">Casting…</span></div></div>`; break;
     case 'feedback': {
@@ -405,9 +432,9 @@ function render() {
       }
       const verdict = r.right
         ? `<div class="verdict good pop"><div><h3>Correct! +${r.gain}</h3><p>Streak ${r.streak} · ${fmtMult(multFor(r.streak))}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
-        : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>The right answer is highlighted.${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
-      h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${answersHTML(true)}
-        ${verdict}<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div></div></div>`;
+        : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>${S.q.typed ? 'The answer is shown above.' : 'The right answer is highlighted.'}${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
+      h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(true) : answersHTML(true)}
+        ${verdict}${r.canChallenge ? (S.challenged === r.logAt ? `<p class="hint chal-sent">${esc(S.chalNote)}</p>` : `<button class="btn small ghost chal-btn" data-act="challenge" title="Ask your teacher to check this answer">Challenge this marking</button>`) : ''}<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div></div></div>`;
       break;
     }
     case 'timeup': h = `<div class="wrap play">${hud()}<div class="stage center pop"><h1 style="font-size:clamp(32px,6vw,52px)">Time’s up!</h1><p class="hint">Look at the board for the results.</p></div></div>`; break;
@@ -433,7 +460,7 @@ function render() {
       break;
     }
   }
-  app.innerHTML = h;
+  app.innerHTML = h + (S.toast ? `<div class="toast show pupil-toast" role="status">${esc(S.toast)}</div>` : '');
   document.body.classList.toggle('water', fishing() && ['ready', 'question', 'checking', 'casting', 'feedback', 'timeup'].includes(S.screen));
   // Classic mode: the runner strip sits above the question
   if (S.mode === 'classic' && S.style !== 'tower' && [...GAME_SCREENS, 'timeup'].includes(S.screen)) RUNNER.show(THEME.current, S.runner); else RUNNER.hide();
@@ -448,6 +475,7 @@ function render() {
 app.addEventListener('input', e => { if (e.target.id === 'code' && e.target.value.replace(/\s/g, '').toUpperCase() === 'DEMO') location.href = 'demo.html'; });
 app.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.id === 'typed-form') { if (S.screen === 'question' && S.q && S.q.typed) { const el = document.getElementById('typed-in'); typedAnswer(el ? el.value : ''); } return; }
   if (e.target.id !== 'join') return;
   const typed = document.getElementById('code').value.replace(/\s/g, '').toUpperCase();
   const raw = document.getElementById('name').value;
@@ -466,6 +494,7 @@ app.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
   const act = t.dataset.act;
   if (act === 'answer') answer(+t.dataset.i);
+  if (act === 'challenge') challenge();
   if (act === 'cls-answer') clsPick(+t.dataset.i);
   if (act === 'cls-bet') { S.bet = +t.dataset.bet; render(); }
   if (act === 'cls-life') send('life', { kind: t.dataset.kind });

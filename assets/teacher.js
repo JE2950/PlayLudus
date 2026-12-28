@@ -862,14 +862,15 @@ function renderEditor() {
     <span class="hint">Maths: wrap it in dollar signs, e.g. <code>$\\frac{3}{4}$</code>, <code>$x^2$</code>, <code>$\\sqrt{50}$</code></span>
   </div>
   ${ui.importOpen ? renderImport() : ''}
+  ${s.questions.length ? setStyleHTML(s) : ''}
   <datalist id="mis-list">${misTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   <div class="qs" id="qs">${s.questions.map((q, i) => renderQ(q, i, s.questions.length)).join('')}
     <button class="add-q" data-act="add-q">+ Add question</button>
   </div>`;
 }
 function renderQ(q, i, total) {
-  const bad = !validQ(q), dup = hasDupes(q);
-  const rows = q.answers.map((a, j) => `
+  const bad = !validQ(q), dup = !q.typed && hasDupes(q);
+  const rows = q.typed ? typedRowsHTML(q) : q.answers.map((a, j) => `
     <div class="ans-row ${q.correct === j ? 'correct' : ''}">
       <label class="pick" for="c-${q.id}-${j}" title="Mark as correct answer"><input type="radio" id="c-${q.id}-${j}" name="cor-${q.id}" data-field="correct" data-i="${j}" ${q.correct === j ? 'checked' : ''}><span class="tag t${j}">${j + 1}</span></label>
       ${LB.isImg(a)
@@ -879,7 +880,8 @@ function renderQ(q, i, total) {
     </div>`).join('');
   return `<article class="q ${bad ? 'warn' : ''}" data-qid="${q.id}">
     <div class="q-edit">
-      <div class="q-head"><span class="q-num">Q${i + 1}</span>${bad ? '<span class="q-warn">Needs a question (or a picture) and at least 2 answers</span>' : dup ? '<span class="q-warn">Two answers are the same: pupils will only see one</span>' : ''}<span class="sp"></span>
+      <div class="q-head"><span class="q-num">Q${i + 1}</span>${bad ? `<span class="q-warn">${q.typed ? 'Needs a question (or a picture) and an answer' : 'Needs a question (or a picture) and at least 2 answers'}</span>` : dup ? '<span class="q-warn">Two answers are the same: pupils will only see one</span>' : ''}<span class="sp"></span>
+        <button class="btn ghost small q-type" data-act="q-type" title="Switch this question to ${q.typed ? 'multiple choice' : 'a typed answer'}">${q.typed ? '⌨ Typed' : '☰ Multiple choice'} ⇄</button>
         <button class="btn ghost small" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
         <button class="btn ghost small" data-act="down" ${i === total - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
         <button class="btn ghost small danger" data-act="rm-q" aria-label="Delete question">Delete</button></div>
@@ -887,18 +889,48 @@ function renderQ(q, i, total) {
       <textarea id="qt-${q.id}" data-field="q" rows="2" placeholder="${q.image ? 'Words to go with the picture (optional)' : 'Type the question'}">${esc(q.q)}</textarea>
       <div class="q-pic">${q.image ? `<img class="q-thumb big" src="${esc(LB.safeSrc(q.image))}" alt="Question picture"><button class="btn ghost small" data-act="q-pic-clear">Remove picture</button>` : `<button class="btn ghost small" data-act="q-pic">🖼 Add a picture</button>`}</div>
       ${rows}
-      ${q.answers.length < 4 ? `<button class="btn ghost small" data-act="add-ans" style="align-self:flex-start">+ Add answer</button>` : ''}
+      ${q.typed ? (q.answers.length < 6 ? `<button class="btn ghost small" data-act="add-ans" style="align-self:flex-start">+ Another accepted answer</button>` : '')
+        : q.answers.length < 4 ? `<button class="btn ghost small" data-act="add-ans" style="align-self:flex-start">+ Add answer</button>` : ''}
       ${whyHTML(q)}
     </div>
     <div class="q-prev">${previewHTML(q)}</div>
   </article>`;
+}
+/* Typed questions: the pupil writes the answer. The first box is the answer pupils are shown; the rest are other answers to accept. */
+function typedRowsHTML(q) {
+  return `<p class="hint" style="margin:0">Pupils type the answer. Capitals, accents, spaces, a final full stop, “the” or “to” at the start and commas in numbers don’t matter. Add any other wording you’ll accept.</p>` +
+    q.answers.map((a, j) => `<div class="ans-row typed-row ${j === 0 ? 'correct' : ''}"><span class="tag t0">${j === 0 ? '✓' : '+'}</span>
+      <div class="ans-in"><label class="sr" for="a-${q.id}-${j}">${j === 0 ? 'Answer' : 'Also accept'}</label><input type="text" id="a-${q.id}-${j}" data-field="ans" data-i="${j}" value="${esc(a)}" placeholder="${j === 0 ? 'The answer' : 'Also accept'}"></div>
+      ${q.answers.length > 1 ? `<button class="btn ghost small" data-act="rm-ans" data-i="${j}" aria-label="Remove">✕</button>` : '<span></span>'}</div>`).join('');
+}
+// Switching a question between multiple choice and typed keeps what it had, so switching back restores it
+function toTyped(q) {
+  if (q.typed) return;
+  const right = String(q.answers[q.correct] ?? '').trim();
+  q.mc = { wrongs: q.answers.filter((a, j) => j !== q.correct), whys: q.whys, mis: q.mis };
+  q.answers = [right, ...((q.alts || []).filter(a => String(a).trim()))]; q.correct = 0; q.typed = true;
+  delete q.whys; delete q.mis; delete q.alts;
+}
+function toChoice(q) {
+  if (!q.typed) return;
+  const mc = q.mc || {}, right = q.answers[0] || '';
+  q.alts = q.answers.slice(1);
+  q.answers = [right, ...(mc.wrongs || [])]; while (q.answers.length < 2) q.answers.push('');
+  q.correct = 0; if (mc.whys) q.whys = mc.whys; if (mc.mis) q.mis = mc.mis;
+  delete q.typed; delete q.mc;
+}
+const styleOf = s => { const t = s.questions.filter(q => q.typed).length; return !t ? 'choice' : t === s.questions.length ? 'typed' : 'mixed'; };
+function setStyleHTML(s) {
+  const st = styleOf(s);
+  return `<div class="set-style"><span class="qlabel">Answers</span><div class="seg" role="radiogroup" aria-label="How pupils answer">${[['choice', 'Multiple choice'], ['typed', 'Typed']].map(([k, l]) => `<button class="${st === k ? 'on' : ''}" role="radio" aria-checked="${st === k}" data-act="set-style" data-style="${k}">${l}</button>`).join('')}</div>
+    <span class="hint">${st === 'mixed' ? 'A mix: each question says which. Click one to make them all the same.' : st === 'typed' ? 'Pupils type every answer. Games that need choices borrow other questions’ answers as options.' : 'Pupils pick from 2 to 4 answers. Switch any question to a typed answer with its ⇄ button.'}</span></div>`;
 }
 // Explanations: why the right answer is right, and for each wrong answer what went wrong and a mistake type
 const hasWhy = q => !!(String(q.why || '').trim() || (q.whys || []).some(x => String(x || '').trim()) || (q.mis || []).some(x => String(x || '').trim()));
 function whyHTML(q) {
   const open = hasWhy(q) || (ui.whyOpen && ui.whyOpen.has(q.id));
   const right = q.answers[q.correct];
-  const wrong = q.answers.map((a, j) => j === q.correct ? '' : `<div class="why-row"><span class="tag t${j}">${j + 1}</span>
+  const wrong = q.typed ? '' : q.answers.map((a, j) => j === q.correct ? '' : `<div class="why-row"><span class="tag t${j}">${j + 1}</span>
       <div class="why-ins"><label class="sr" for="w-${q.id}-${j}">If a pupil picks answer ${j + 1}</label><input id="w-${q.id}-${j}" type="text" data-field="whys" data-i="${j}" value="${esc((q.whys || [])[j] || '')}" placeholder="If they pick “${esc(LB.isImg(a) ? 'this picture' : String(a).slice(0, 40) || '…')}”: what went wrong?" maxlength="300">
       <label class="sr" for="m-${q.id}-${j}">Mistake type for answer ${j + 1}</label><input id="m-${q.id}-${j}" class="mis-in" type="text" list="mis-list" data-field="mis" data-i="${j}" value="${esc((q.mis || [])[j] || '')}" placeholder="Mistake type, e.g. gender" maxlength="40"></div></div>`).join('');
   return `<details class="q-why" ${open ? 'open' : ''} data-why="${q.id}"><summary>Explain the answer <span class="hint">pupils see this after answering</span></summary>
@@ -913,6 +945,8 @@ function misTags() {
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 function previewHTML(q) {
+  if (q.typed) return `<span class="lab">Pupil sees</span><div class="pv-q">${q.image ? `<img class="q-thumb big" src="${esc(LB.safeSrc(q.image))}" alt="">` : ''}${esc(q.q) || (q.image ? '' : '<span style="color:var(--muted)">Your question</span>')}</div>
+    <div class="pv-typed"><span>Type your answer</span><b>Check</b></div><span class="hint">Accepts ${q.answers.filter(a => String(a).trim()).map(a => `“${esc(a)}”`).join(', ') || '…'}</span>`;
   return `<span class="lab">Pupil sees</span><div class="pv-q">${q.image ? `<img class="q-thumb big" src="${esc(LB.safeSrc(q.image))}" alt="">` : ''}${esc(q.q) || (q.image ? '' : '<span style="color:var(--muted)">Question text</span>')}</div>
     <div class="pv-ans">${q.answers.map((a, j) => `<div class="t${j} ${q.correct === j ? 'c' : ''}"><span>${LB.isImg(a) ? LB.ansHTML(a) : esc(a) || '…'}</span></div>`).join('')}</div>`;
 }
@@ -1132,7 +1166,7 @@ function parsePaste(text) {
 /* ---------- play (solo preview of the pupil screen) ---------- */
 function startGame(setId) {
   const s = getSet(setId);
-  const qs = s.questions.filter(validQ).map(q => { const d = dedupeAnswers(q.answers.filter((a, i) => i === q.correct || String(a).trim()), q.answers.filter((a, i) => i === q.correct || String(a).trim()).indexOf(q.answers[q.correct])); return { ...q, answers: d.answers, correct: d.correct }; });
+  const qs = LB.cleanQs(s.questions);
   game = { set: s, qs, order: [], cur: null, phase: 'setup', runner: RUNNER.pick(THEME.subjectFor(s)), minutes: ui.lastMinutes ?? 10, score: 0, streak: 0, best: 0, answered: 0, correct: 0, stats: {}, endAt: null, last: null, lastGain: 0 };
   qs.forEach(q => (game.stats[q.id] = { seen: 0, right: 0, wrong: {} }));
   view = { ...view, name: 'play', setId };
@@ -1434,6 +1468,8 @@ app.addEventListener('click', async e => {
       [set.questions[i], set.questions[j]] = [set.questions[j], set.questions[i]];
       queueSave(set); render(); break;
     }
+    case 'q-type': if (q.typed) toChoice(q); else toTyped(q); queueSave(set); render(); break;
+    case 'set-style': set.questions.forEach(x => (t.dataset.style === 'typed' ? toTyped(x) : toChoice(x))); queueSave(set); render(); toast(t.dataset.style === 'typed' ? 'Every question now takes a typed answer' : 'Every question is now multiple choice'); break;
     case 'add-ans':
       q.answers.push(''); queueSave(set); render();
       { const el = document.getElementById(`a-${q.id}-${q.answers.length - 1}`); if (el) el.focus(); }
@@ -1739,8 +1775,10 @@ function renderClass() {
 }
 const L_box = b => LB.BOX_NAMES[b];
 function wrongRow(r) {
-  const right = r.right_n, picks = r.q.answers.map((a, j) => ({ a, j, n: j === r.q.correct ? right : (r.wrong || {})[String(a)] || 0 }));
-  const typed = Object.entries(r.wrong || {}).filter(([k]) => k.startsWith('t:')).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const right = r.right_n, picks = r.q.typed
+    ? [{ a: r.q.answers[0], j: r.q.correct, n: right }, ...Object.entries(r.wrong || {}).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n], i) => ({ a: k.startsWith('t:') ? k.slice(2) : k, j: -1 - i, n }))]
+    : r.q.answers.map((a, j) => ({ a, j, n: j === r.q.correct ? right : (r.wrong || {})[String(a)] || 0 }));
+  const typed = r.q.typed ? [] : Object.entries(r.wrong || {}).filter(([k]) => k.startsWith('t:')).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const pct = Math.round(100 * right / Math.max(1, r.seen));
   return `<li><div class="wq"><div class="rq">${LB.qHTML(r.q)}</div><span class="hint">${esc(r.set.title || 'Untitled set')} · ${pct}% right of ${r.seen} · ${L_box(r.box)}, due ${r.due_on <= LB.today() ? 'now' : fmtDay(r.due_on + 'T12:00')}</span></div>
     <div class="picks">${picks.map(p => `<div class="pick-row ${p.j === r.q.correct ? 'ok' : ''}"><span class="pa">${LB.ansHTML(p.a)}</span><span class="pbar"><i style="width:${Math.round(100 * p.n / Math.max(1, r.seen))}%"></i></span><b>${p.n}</b>${p.j !== r.q.correct && r.q.mis && String(r.q.mis[p.j] || '').trim() ? `<span class="mis-chip small">${esc(r.q.mis[p.j])}</span>` : ''}</div>`).join('')}

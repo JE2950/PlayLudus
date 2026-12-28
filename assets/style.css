@@ -1060,3 +1060,27 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .tour-ev b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#142f5c;margin-bottom:4px}
 .tour-why{font-size:13.5px;line-height:1.45;color:#33415a;margin:0 0 6px}
 .tour-ref{display:block;font-size:12px;line-height:1.4;color:#3c5076;text-decoration:underline;text-underline-offset:2px}
+
+/* ---------- Typed answers and challenges ---------- */
+.typed-form{display:flex;gap:10px;margin:8px 0 4px;flex-wrap:wrap}
+.typed-in{flex:1 1 260px;font-size:22px;padding:14px 16px;border-radius:14px}
+.typed-form .btn{font-size:18px;padding:12px 22px}
+.typed-done{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.typed-done>div{flex:1 1 200px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.typed-done b{display:block;font-size:22px}
+.typed-done.ok>div:first-child{border-color:var(--good);background:var(--good-soft)}
+.typed-done.no>div:first-child{border-color:var(--bad);background:var(--bad-soft)}
+.chal-btn{margin-top:8px}
+.chal-sent{margin:8px 0 0}
+.pupil-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:300}
+.chal-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--bad);color:#fff;font-size:12px;margin-left:6px;padding:0 6px}
+.chal-list{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
+.chal{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.chal.open{border-color:var(--gold, #c8a03a);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold, #c8a03a) 18%,transparent)}
+.chal-acts{display:flex;gap:6px;flex-wrap:wrap}
+.chal-done summary{cursor:pointer;font-size:14px;color:var(--muted);margin-bottom:8px}
+.set-style{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.set-style .hint{max-width:56ch}
+.typed-row .tag{background:var(--good)}
+.pv-typed{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;color:var(--muted)}
+.pv-typed b{color:var(--accent)}

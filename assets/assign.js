@@ -26,13 +26,7 @@ let tickT = null, saveT = null;
 const pupilName = () => `${me.first} ${me.initial}`;
 const validQ = LB.validQ;
 const rq = q => `${q.image && LB.safeSrc(q.image) ? `<img class="q-thumb" src="${esc(LB.safeSrc(q.image))}" alt="">` : ''}${esc(q.q || '')}`;
-const cleanSet = s => ({ ...s, questions: (s.questions || []).filter(validQ).map(q => {
-  const seen = new Set([String(q.answers[q.correct]).trim().toLowerCase()]);
-  const kept = q.answers.map((a, j) => [String(a), j]).filter(([a, j]) => a.trim() && (j === q.correct || !seen.has(a.trim().toLowerCase()) && seen.add(a.trim().toLowerCase())));
-  const along = arr => Array.isArray(arr) && arr.some(x => String(x || '').trim()) ? kept.map(k => String(arr[k[1]] || '')) : undefined;
-  return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct),
-    why: String(q.why || '').trim() || undefined, whys: along(q.whys), mis: along(q.mis) };
-}) });
+const cleanSet = s => ({ ...s, questions: LB.cleanQs(s.questions) });
 const fishing = () => A && A.mode === 'fishing';
 /* How the pupil chooses to play: answer buttons, or one of the arcade games (games.js). Remembered on this device. */
 const STYLE = window.APP.storagePrefix + '.style';
@@ -51,8 +45,9 @@ const payload = () => {
 /* Word games in homework: marked here on the device */
 function typed(text) {
   if (G.phase !== 'question') return;
-  const q = G.cur.q, right = LB.sameAnswer(text, q.answers[q.correct]);
-  answer(null, { right, choice: right ? q.correct : String(text).slice(0, 80), typed: text, exact: right && text.trim() === String(q.answers[q.correct]).trim() });
+  const q = G.cur.q, right = LB.typedRight(text, q);
+  G.typedText = String(text).slice(0, 80);
+  answer(null, { right, choice: right ? q.correct : String(text).slice(0, 80), typed: text, exact: right && LB.typedExact(text, q) });
 }
 function letter(ch) {
   if (G.phase !== 'question' || !G.hang) return;
@@ -126,7 +121,9 @@ function answer(shown, word) {
   if (G.phase !== 'question') return;
   const { q, perm } = G.cur;
   if (!word && !(shown >= 0 && shown < perm.length)) return;
-  const choice = word ? word.choice : perm[shown], right = word ? word.right : choice === q.correct;
+  if (!word && q.typed && !arcadeOn() && !LB.isImg(q.answers[0])) return;   // a typed question in the quiz wants words
+  let choice = word ? word.choice : perm[shown]; const right = word ? word.right : choice === q.correct;
+  if (!word && q.typed && !right) choice = String(q.answers[choice]);
   G.pick = shown;
   scoreLocal(q, right, choice);
   const why = LB.whyFor(q, choice, right), lockMs = right ? 0 : LB.WRONG_LOCK_MS + (why ? LB.WHY_MS : 0);
@@ -228,6 +225,11 @@ function hud() {
     <div class="stat"><div class="k">Streak</div><div class="v">${G.streak}${LB.flames(G.streak)}</div></div>
     <div class="stat mult"><div class="k">${G.phase === 'question' ? 'Next correct' : 'Multiplier'}</div><div class="v">${fmtMult(m)}</div></div>${end}</div>`;
 }
+// A typed question in the quiz: a box to write in, then what he wrote beside the answer
+function typedHTML(done) {
+  if (done) { const e = G.log[G.log.length - 1]; return `<div class="typed-done ${e.right ? 'ok' : 'no'}"><div><span class="qlabel">You wrote</span><b>${esc(G.typedText || '')}</b></div>${e.right && LB.typedExact(G.typedText || '', G.cur.q) ? '' : `<div><span class="qlabel">${e.right ? 'Spelt' : 'Answer'}</span><b>${LB.ansHTML(G.cur.q.answers[0])}</b></div>`}</div>`; }
+  return `<form class="typed-form" id="typed-form"><label class="sr" for="typed-in">Your answer</label><input class="in typed-in" id="typed-in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Type your answer" data-autofocus><button class="btn primary">Check</button></form>`;
+}
 function answersHTML(done) {
   const { q, perm } = G.cur;
   return `<div class="answers ${LB.hasImgAnswers(q) ? 'pics' : ''}">${perm.map((i, j) => {
@@ -294,11 +296,12 @@ function render() {
         verdict = right
           ? (G.fish ? `<div class="verdict good pop catch-row"><div>${LB.catchSVG(G.fish, 72)}</div><div><h3>${esc(G.fish.name)}! ${LB.fmtCatch(G.fish.kg)}</h3><p>${LB.FISH_TIERS[G.fish.tier].name} · streak ${G.streak}</p></div>`
                     : `<div class="verdict good pop"><div><h3>Correct! +${G.gain}</h3><p>Streak ${G.streak} · ${fmtMult(multFor(G.streak))}</p>${LB.whyHTML(G.cur.q, null, true)}</div>`)
-          : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText() : 'Not quite'}</h3><p>The right answer is highlighted.${G.lost > 1 ? ` Streak of ${G.lost} lost.` : ''}</p>${LB.whyHTML(G.cur.q, G.cur.perm[G.pick], false)}</div>`;
+          : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText() : 'Not quite'}</h3><p>${G.cur.q.typed ? 'The answer is shown above.' : 'The right answer is highlighted.'}${G.lost > 1 ? ` Streak of ${G.lost} lost.` : ''}</p>${LB.whyHTML(G.cur.q, G.cur.perm[G.pick], false)}</div>`;
         verdict += `<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-a="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div>`;
       }
-      h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${G.answered + (done ? 0 : 1)}</span>${LB.qHTML(G.cur.q)}${answersHTML(done)}
-        ${done ? verdict : `<span class="hint">Click an answer, or press 1–${G.cur.perm.length}</span>`}</div></div>`;
+      const tq = G.cur.q.typed && !LB.isImg(G.cur.q.answers[0]);
+      h = `<div class="wrap play">${hud()}<div class="stage pop"><span class="qlabel">Question ${G.answered + (done ? 0 : 1)}</span>${LB.qHTML(G.cur.q)}${tq ? typedHTML(done) : answersHTML(done)}
+        ${done ? verdict : `<span class="hint">${tq ? 'Type your answer, then press Enter' : `Click an answer, or press 1–${G.cur.perm.length}`}</span>`}</div></div>`;
       break;
     }
     case 'over': {
@@ -333,6 +336,7 @@ function openSet(set) {
 
 /* ---------- events ---------- */
 app.addEventListener('submit', e => {
+  if (e.target.id === 'typed-form') { if (!A || !G || V.screen !== 'play') return; e.preventDefault(); const v = document.getElementById('typed-in').value.trim(); if (v) typed(v); return; }
   if (e.target.id !== 'a-name') return;
   e.preventDefault(); e.stopImmediatePropagation();
   const first = document.getElementById('a-first').value.replace(/\s+/g, ' ').trim();

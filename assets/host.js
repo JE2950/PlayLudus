@@ -48,19 +48,13 @@ async function boot() {
   if (!session) return fatal('Sign in first', 'Hosting a game needs a teacher account.', true);
   const { data, error } = await sb.from('sets').select('*').eq('id', setId).single();
   if (error || !data) return fatal('Couldn’t load that set', 'Check your connection, or go back to the library and try again.');
-  // Drop blank answer slots and keep the correct answer pointing at the right one
-  const questions = (data.questions || []).filter(validQ).map(q => {
-    const seen = new Set([String(q.answers[q.correct]).trim().toLowerCase()]);
-    const kept = q.answers.map((a, j) => [String(a), j]).filter(([a, j]) => a.trim() && (j === q.correct || !seen.has(a.trim().toLowerCase()) && seen.add(a.trim().toLowerCase())));
-    const along = arr => Array.isArray(arr) && arr.some(x => String(x || '').trim()) ? kept.map(k => String(arr[k[1]] || '')) : undefined;
-    return { id: q.id, q: q.q, image: LB.safeSrc(q.image) || undefined, answers: kept.map(k => k[0]), correct: kept.findIndex(k => k[1] === q.correct),
-      why: String(q.why || '').trim() || undefined, whys: along(q.whys), mis: along(q.mis), src: q.src && q.src.s ? q.src : undefined };
-  });
-  if (!questions.length) return fatal('This set has no finished questions', 'Add at least one question with two answers first.');
+  const questions = LB.cleanQs(data.questions);
+  if (!questions.length) return fatal('This set has no finished questions', 'Add at least one question with its answers first.');
   G = {
     code: null, setId, title: data.title || 'Untitled set', questions,
     subject: THEME.subjectFor(data), kx: null,
-    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0 },
+    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0, answers: 'pick', challenges: true },
+    accepted: {}, challenges: [],   // typed answers: extra answers accepted this game, and pupils' challenges
     paused: false, pausedAt: null,
     biggest: null, frenzyUntil: null, nextFrenzyAt: null,
     phase: 'setup', endAt: null, startedAt: null, endedAt: null,
@@ -111,7 +105,8 @@ async function pupilChannel(pid) {
     match: m => onMatch(pid, m),
     life: m => onLife(pid, m),
     tdq: () => { const p = G.pupils[pid]; if (p && pupilsBuild()) send(ch, 'td', tdFor(p)); },
-    build: m => onBuild(pid, m)
+    build: m => onBuild(pid, m),
+    challenge: m => onChallenge(pid, m)
   });
   if (ch) chans.set(pid, ch);
   return ch;
@@ -131,6 +126,11 @@ const classSiege = () => towerOn() && G.settings.towerMode === 'class';
 const pupilsBuild = () => classSiege() && G.settings.towerBuild === 'pupils';
 const wordStyle = () => window.GAMES && GAMES.isWord(G.settings.style);
 const playStyle = () => (classSiege() ? 'quiz' : wordStyle() && !playable().length ? 'quiz' : G.settings.style || 'quiz');   // a word game needs written answers
+/* Typed answers: a typed question, or every question when the teacher picks "Pupils type every answer" (a picture answer can't be typed) */
+const typedPlay = () => G.settings.answers === 'type' && !towerOn() && !classMode();
+const typedQ = q => !!q && (q.typed || typedPlay()) && !LB.isImg(q.answers[q.correct]) && playStyle() === 'quiz' && !classMode();
+const hasTyped = () => G.questions.some(q => q.typed);
+const challengesOn = () => G.settings.challenges && (typedPlay() || hasTyped());
 const playable = () => wordStyle() ? G.questions.filter(q => LB.wordAnswer(q.answers[q.correct])) : G.questions;
 const boardStyle = () => window.GAMES && GAMES.isBoard(G.settings.style);
 /* Matching games deal a board of up to six questions at once; the pupil pairs each with its answer */
@@ -173,6 +173,7 @@ function qPayload(p) {
   // Word games: no answer choices. Anagram gets the letters jumbled; Hangman the shape, with the letters found so far.
   const st = playStyle(), a = String(q.answers[q.correct]);
   if (st === 'type') return base;
+  if (typedQ(q)) return { ...base, typed: true };
   if (st === 'anagram') return { ...base, letters: p.jumble || (p.jumble = shuffle([...a].filter(c => /\p{L}/u.test(c)))), lengths: a.trim().split(/\s+/).map(w => [...w].filter(c => /\p{L}/u.test(c)).length).filter(Boolean) };
   if (st === 'hangman') { const h = p.hang || { found: [], misses: [] }; return { ...base, shape: LB.answerShape(a).map((c, k) => c === '_' && h.found.includes(LB.foldLetter([...a.trim()][k])) ? [...a.trim()][k] : c), misses: h.misses }; }
   return { ...base, answers: perm.map(i => q.answers[i]) };
@@ -245,6 +246,7 @@ function onAnswer(pid, m) {
   const q = qById(p.cur), st = G.qstats[p.cur];
   const shown = +m.choice;
   if (!q || !(shown >= 0 && shown < q.answers.length)) return;
+  if (typedQ(q)) return send(ch, 'state', stateFor(p));   // this question wants a typed answer
   const perm = p.perm && p.perm.length === q.answers.length ? p.perm : q.answers.map((_, i) => i);
   const choice = perm[shown];                       // original answer index
   mark(p, q, choice === q.correct, choice, { choice: shown, correctIndex: perm.indexOf(q.correct) });
@@ -260,9 +262,61 @@ function onTyped(pid, m) {
   const q = qById(p.cur); if (!q) return;
   const text = String(m.text || '').slice(0, 80).trim();
   if (!text) return;
-  const right = LB.sameAnswer(text, q.answers[q.correct]);
-  const exact = right && text.normalize('NFC') === String(q.answers[q.correct]).trim().normalize('NFC');
-  mark(p, q, right, right ? q.correct : text, { typed: text, exact });
+  const extra = G.accepted[q.id];
+  const right = LB.typedRight(text, q, extra);
+  const exact = right && LB.typedExact(text, q, extra);
+  mark(p, q, right, right ? q.correct : text, { typed: text, exact, canChallenge: !right && challengesOn() && typedQ(q) });
+}
+/* Challenges: a pupil thinks his typed answer was marked wrong unfairly. It waits for the teacher; he carries on playing. */
+function onChallenge(pid, m) {
+  const p = G.pupils[pid], ch = chans.get(pid);
+  if (!p || !ch || G.phase !== 'playing' || !challengesOn()) return;
+  const entry = [...p.log].reverse().find(l => l.at === m.at && typeof l.choice === 'string' && !l.right);
+  if (!entry || G.challenges.some(c => c.pid === pid && c.at === entry.at)) return;
+  const q = qById(entry.qid); if (!q) return;
+  // Already accepted for everyone while he was writing the challenge: accept it at once
+  const c = { id: LB.rid(8), pid, name: p.name, qid: q.id, text: entry.choice, at: entry.at, status: 'open' };
+  G.challenges.push(c);
+  if (LB.typedRight(c.text, q, G.accepted[q.id])) return resolveChallenge(c.id, true, false);
+  persist(); liveRender();
+}
+// Accepting counts the answer as right: points as for a right answer at his streak then, and the question's stats corrected
+function resolveChallenge(id, ok, forAll) {
+  const c = G.challenges.find(x => x.id === id); if (!c || c.status !== 'open') return;
+  c.status = ok ? 'accepted' : 'rejected';
+  const p = G.pupils[c.pid], q = qById(c.qid);
+  if (ok && p && q) {
+    const entry = p.log.find(l => l.at === c.at && l.qid === c.qid);
+    if (entry && !entry.right) {
+      entry.right = true; entry.challenged = true;
+      p.correct++;
+      const st = G.qstats[q.id], key = 't:' + c.text;
+      st.right++; if (st.wrong[key]) { st.wrong[key]--; if (!st.wrong[key]) delete st.wrong[key]; }
+      const gain = creditFor(p); c.gain = gain;
+    }
+    if (forAll) {
+      (G.accepted[q.id] = G.accepted[q.id] || []).push(c.text);
+      G.challenges.filter(x => x.status === 'open' && x.qid === c.qid && LB.typedRight(x.text, q, G.accepted[q.id])).forEach(x => resolveChallenge(x.id, true, false));
+    }
+  }
+  const ch = p && chans.get(c.pid);
+  if (ch) send(ch, 'challenge', { at: c.at, status: c.status, text: c.text, gain: c.gain || 0, score: p.score, correct: p.correct });
+  persist(); liveRender();
+}
+function challengesHTML() {
+  if (!challengesOn() || G.phase !== 'playing') return '';
+  const open = G.challenges.filter(c => c.status === 'open'), done = G.challenges.filter(c => c.status !== 'open').slice(-6).reverse();
+  const card = c => { const q = qById(c.qid); return `<li class="chal ${c.status}"><div><b>${esc(c.name)}</b> typed <b>“${esc(c.text)}”</b><div class="hint">${q ? esc(LB.qText(q)) + ' · answer ' + esc(LB.ansText(q.answers[q.correct])) : ''}</div></div>
+    ${c.status === 'open' ? `<div class="chal-acts"><button class="btn small primary" data-act="chal-ok" data-id="${c.id}">✓ Accept</button><button class="btn small" data-act="chal-all" data-id="${c.id}" title="Accept it, and accept this answer from anyone for the rest of the game">✓ Accept for everyone</button><button class="btn small ghost" data-act="chal-no" data-id="${c.id}">✕ Reject</button></div>` : `<span class="chip">${c.status === 'accepted' ? 'Accepted' : 'Rejected'}</span>`}</li>`; };
+  return `<h3 class="side-h">Challenges${open.length ? ` <span class="chal-n">${open.length}</span>` : ''}</h3>
+    ${open.length ? `<ul class="chal-list">${open.map(card).join('')}</ul>` : '<p class="hint" style="margin-top:0">No challenges waiting. When a pupil thinks a typed answer was marked wrong unfairly, it appears here and he carries on playing.</p>'}
+    ${done.length ? `<details class="chal-done"><summary>Checked (${G.challenges.length - open.length})</summary><ul class="chal-list">${done.map(card).join('')}</ul></details>` : ''}`;
+}
+// What an accepted challenge is worth in each mode
+function creditFor(p) {
+  if (fishing()) { const f = LB.rollFish(1, G.subject); p.kg = Math.round((p.kg + f.kg) * 10) / 10; p.catches++; return 0; }
+  if (window.MODES && MODES[G.settings.mode] && MODES[G.settings.mode].credit) return MODES[G.settings.mode].credit(p);
+  const gain = LB.BASE; p.score += gain; return gain;
 }
 /* Hangman: the pupil guesses a letter; the board says where it comes. Six misses and the question counts as wrong. */
 function onLetter(pid, m) {
@@ -289,7 +343,7 @@ function mark(p, q, right, choice, extra) {
   p.lastResult = {
     seq, ...extra, right, answer: q.answers[q.correct], gain, fish: catchMade, kg: p.kg, lure: LB.lureFor(p.streak + 1),
     score: p.score, streak: p.streak, lost: right ? 0 : p.lostStreak, answered: p.answered, correct: p.correct,
-    lockMs: right ? 0 : LB.WRONG_LOCK_MS, next: qPayload(p)
+    lockMs: right ? 0 : LB.WRONG_LOCK_MS, next: qPayload(p), logAt: p.log.length ? p.log[p.log.length - 1].at : 0
   };
   const why = LB.whyFor(q, choice, right);
   if (why) { p.lastResult.why = why; if (!right) p.lastResult.lockMs += LB.WHY_MS; }
@@ -899,6 +953,7 @@ function readSetup() {
   const sh = document.getElementById('shuffle'); if (sh) G.settings.shuffle = sh.checked;
   const tm = document.getElementById('teams'); if (tm) G.settings.teams = +tm.value;
   const cc = document.getElementById('cls-count'); if (cc) G.settings.clsCount = +cc.value;
+  const chg = document.getElementById('challenges'); if (chg) G.settings.challenges = chg.checked;
 }
 function setupHTML() {
   const r = ui.resume;
@@ -927,6 +982,11 @@ function setupHTML() {
         <button class="mode ${!pupilsBuild() ? 'on' : ''}" role="radio" aria-checked="${!pupilsBuild()}" data-act="tower-build" data-tb="auto"><b>Auto-build</b><span>The class’s right answers earn coins, and the board builds and levels up towers by itself. You can switch it off and drag towers on yourself.</span></button>
         <button class="mode ${pupilsBuild() ? 'on' : ''}" role="radio" aria-checked="${pupilsBuild()}" data-act="tower-build" data-tb="pupils"><b>Pupils build</b><span>Every 5 right answers earns a boy a build: he picks an empty base for a new tower, or a tower to level up, on his device.</span></button>
       </div>` : ''}
+      ${!towerOn() && !classMode() ? `<div class="field" style="align-items:center"><span class="qlabel">Answers</span><div class="seg" role="radiogroup" aria-label="Answers">
+        <button class="${G.settings.answers !== 'type' ? 'on' : ''}" role="radio" aria-checked="${G.settings.answers !== 'type'}" data-act="answers" data-a="pick">Pupils pick from the options</button>
+        <button class="${G.settings.answers === 'type' ? 'on' : ''}" role="radio" aria-checked="${G.settings.answers === 'type'}" data-act="answers" data-a="type">Pupils type every answer</button></div>
+        ${hasTyped() && G.settings.answers !== 'type' ? `<span class="hint">${G.questions.filter(q => q.typed).length} typed ${G.questions.filter(q => q.typed).length === 1 ? 'question asks' : 'questions ask'} for a written answer either way.</span>` : ''}
+        ${typedPlay() || hasTyped() ? `<label class="tog-row"><input type="checkbox" id="challenges" ${G.settings.challenges ? 'checked' : ''}> Pupils can challenge a typed answer marked wrong</label>` : ''}</div>` : ''}
       <div class="ed-row" style="justify-content:center">
         ${classMode() ? `<div class="field"><label for="cls-count">Questions</label><select id="cls-count">${[5, 10, 15, 20, 30].filter(n => n < G.questions.length).concat([G.questions.length]).map(n => `<option value="${n}" ${(G.settings.clsCount || Math.min(20, G.questions.length)) === n ? 'selected' : ''}>${n === G.questions.length ? `All ${n}` : n}</option>`).join('')}</select></div>`
         : `<div class="field"><label for="minutes">Game length</label><select id="minutes">${[3, 5, 10, 15, 20, 30, 0].map(m => `<option value="${m}" ${G.settings.minutes === m ? 'selected' : ''}>${m ? m + ' minutes' : 'Until I end it'}</option>`).join('')}</select></div>`}
@@ -996,6 +1056,7 @@ function boardHTML() {
     <div class="lb-body" id="board">${boardRows()}</div></div>`;
 }
 function statsHTML() {
+  const chal = challengesHTML();
   const ps = Object.values(G.pupils);
   const answered = ps.reduce((n, p) => n + p.answered, 0), correct = ps.reduce((n, p) => n + p.correct, 0);
   const rows = questionRows().filter(r => r.st.seen).sort((a, b) => a.pct - b.pct || b.st.seen - a.st.seen);
@@ -1003,7 +1064,7 @@ function statsHTML() {
   const bigHTML = fishing() ? `<h3 class="side-h">${LB.catchUnit(G.subject) ? 'Best treasure so far' : 'Biggest catch so far'}</h3>${big
     ? `<div class="big-catch">${LB.catchSVG(big, 96)}<div><b>${esc(big.who)}</b><span style="color:${LB.FISH_TIERS[big.tier].colour}">${LB.FISH_TIERS[big.tier].name} ${esc(big.name)}</span><span class="lb-num key">${LB.fmtCatch(big.kg)}</span></div></div>`
     : '<p class="hint">No fish yet.</p>'}` : '';
-  return `${bigHTML}<div class="summary" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  return chal + `${bigHTML}<div class="summary" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <div class="stat"><div class="k">Answers</div><div class="v">${answered}</div></div>
       <div class="stat"><div class="k">Class accuracy</div><div class="v">${answered ? Math.round(100 * correct / answered) + '%' : '–'}</div></div>
     </div>
@@ -1184,6 +1245,10 @@ app.addEventListener('click', async e => {
   switch (act) {
     case 'tower-build': readSetup(); G.settings.towerBuild = t.dataset.tb; render(); break;
     case 'tower-mode': readSetup(); G.settings.towerMode = t.dataset.tm; render(); break;
+    case 'answers': readSetup(); G.settings.answers = t.dataset.a; render(); break;
+    case 'chal-ok': resolveChallenge(t.dataset.id, true, false); break;
+    case 'chal-all': resolveChallenge(t.dataset.id, true, true); break;
+    case 'chal-no': resolveChallenge(t.dataset.id, false); break;
     case 'mode': readSetup(); if (t.dataset.mode === 'tower') { G.settings.mode = 'classic'; G.settings.style = 'tower'; } else { G.settings.mode = t.dataset.mode; G.settings.style = 'quiz'; } render(); break;
     case 'cls-next': clsNext(); break;
     case 'cls-reveal': clsReveal(); break;
