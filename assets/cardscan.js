@@ -28,24 +28,27 @@
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: opts.facing || 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } } });
     const v = opts.video; v.srcObject = stream; v.setAttribute('playsinline', ''); v.muted = true; await v.play();
     const work = document.createElement('canvas'), wx = work.getContext('2d', { willReadFrequently: true });
-    const last = {}; let stopped = false, raf = 0, busy = false;
+    const last = {}; let stopped = false, raf = 0, busy = false, crop = { sx: 0, sy: 0, k: 1, z: 1 };
     const tick = () => {
       if (stopped) return;
       raf = requestAnimationFrame(tick);
       if (busy || !v.videoWidth) return;
       busy = true;
       try {
-        const W = Math.min(v.videoWidth, 2560),   // a 4K camera is read at 2560 wide: more range at the back of the room, still a few frames a second
-        H = Math.round(v.videoHeight * W / v.videoWidth);
-        if (work.width !== W) { work.width = W; work.height = H; }
-        wx.drawImage(v, 0, 0, W, H);
+        // Zoom crops the middle of the camera's full picture, so a 4K camera gains real detail at the back of the room.
+        // The crop is read at up to 2560 wide: a few frames a second on an iPad or phone.
+        const z = Math.max(1, (opts.zoom && opts.zoom()) || 1), sw = v.videoWidth / z, sh = v.videoHeight / z, sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh) / 2;
+        const W = Math.round(Math.min(sw, 2560)), H = Math.round(sh * W / sw);
+        if (work.width !== W || work.height !== H) { work.width = W; work.height = H; }
+        wx.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+        crop = { sx, sy, k: sw / W, z };
         const found = CS.read(wx.getImageData(0, 0, W, H));
         found.forEach(f => {
           const prev = last[f.card];
           if (prev && prev.letter === f.letter) { if (!prev.sent) { prev.sent = true; opts.onRead && opts.onRead(f.card, f.letter); } }
           else last[f.card] = { letter: f.letter, sent: false };
         });
-        if (opts.overlay) draw(opts.overlay, v, W, H, found, opts.done);
+        if (opts.overlay) draw(opts.overlay, v, crop, found, opts.done);
         opts.onFrame && opts.onFrame(found);
       } catch (e) { /* a bad frame: try the next one */ }
       busy = false;
@@ -55,17 +58,19 @@
   };
 
   // Outline each card found, with its number and letter, over the video
-  function draw(cv, v, W, H, found, done) {
-    const r = v.getBoundingClientRect();
+  function draw(cv, v, crop, found, done) {
+    const r = cv.getBoundingClientRect();
     if (cv.width !== Math.round(r.width) || cv.height !== Math.round(r.height)) { cv.width = Math.round(r.width); cv.height = Math.round(r.height); }
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    // object-fit: cover — work out the scale and the offset
-    const s = Math.max(cv.width / W, cv.height / H), ox = (cv.width - W * s) / 2, oy = (cv.height - H * s) / 2;
+    // The video shows the whole frame with object-fit: cover, scaled up by the zoom about the middle
+    const VW = v.videoWidth, VH = v.videoHeight, cs = Math.max(cv.width / VW, cv.height / VH) * crop.z;
+    const map = p => ({ x: cv.width / 2 + (crop.sx + p.x * crop.k - VW / 2) * cs, y: cv.height / 2 + (crop.sy + p.y * crop.k - VH / 2) * cs });
     found.forEach(f => {
       const ok = done && done(f.card);
       x.lineWidth = 4; x.strokeStyle = ok ? '#34c759' : '#ffcc00'; x.fillStyle = ok ? 'rgba(52,199,89,.25)' : 'rgba(255,204,0,.2)';
-      x.beginPath(); f.corners.forEach((c, i) => (i ? x.lineTo : x.moveTo).call(x, ox + c.x * s, oy + c.y * s)); x.closePath(); x.fill(); x.stroke();
-      const cx = f.corners.reduce((n, c) => n + c.x, 0) / 4 * s + ox, cy = f.corners.reduce((n, c) => n + c.y, 0) / 4 * s + oy;
+      const pts = f.corners.map(map);
+      x.beginPath(); pts.forEach((c, i) => (i ? x.lineTo : x.moveTo).call(x, c.x, c.y)); x.closePath(); x.fill(); x.stroke();
+      const cx = pts.reduce((n, c) => n + c.x, 0) / 4, cy = pts.reduce((n, c) => n + c.y, 0) / 4;
       x.font = '700 18px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
       const label = `${f.card} · ${f.letter}`, w = x.measureText(label).width + 16;
       x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(cx - w / 2, cy - 14, w, 28);

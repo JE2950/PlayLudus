@@ -1,8 +1,8 @@
 /* Card quiz: a whole-class quiz without pupil devices. Pupils hold up printed cards turned to their answer;
-   the teacher's phone (scan.html) or this computer's camera reads them, and this board runs the game.
+   a school iPad or the teacher's phone (scan.html) or this computer's camera reads them, and this board runs the game.
    cards.html            how it works, and the cards to print
    cards.html?set=<id>   the board for one set
-   Names come from a class list file on this computer and never leave it: the phone only sees card numbers. */
+   Names come from a class list file on this computer and never leave it: the scanner only sees card numbers. */
 (function () {
   const cfg = window.APP, LB = window.LB, esc = LB.esc;
   const app = document.getElementById('app');
@@ -18,25 +18,27 @@
   /* ---------- the landing page: how it works and the cards to print ---------- */
   function landing() {
     document.title = 'Ludus · Card quiz';
-    const n = Math.max(1, Math.min(40, +(params.get('n') || 32)));
+    const n = Math.max(1, Math.min(40, +(params.get('n') || 32))), big = params.get('size') === 'big';
     app.innerHTML = `<div class="wrap cards-page">
       <header class="cq-top"><a class="brand" href="teacher.html" aria-label="Ludus library">${LB.mark || ''}</a><a class="btn ghost small" href="teacher.html">Back to the library</a></header>
       <section class="cq-hero"><span class="qlabel">Card quiz</span><h1>A class quiz with paper cards.</h1>
-        <p class="lede">Every pupil holds a printed card turned to his answer. Your phone reads the whole room at once and the board runs the game. No pupil devices, no app.</p></section>
+        <p class="lede">Every pupil holds a printed card turned to his answer. An iPad or phone reads the whole room at once and the board runs the game. No pupil devices, no app.</p></section>
       <section class="cq-steps">
         <div class="card"><b>1. Print the cards</b><span class="hint">One card per pupil, on matt white card or paper. Don’t laminate: shine stops the camera reading them.</span></div>
         <div class="card"><b>2. Start a card quiz</b><span class="hint">In the library, open a set and click <b>🃏 Card quiz</b>. Open your class list there to put names to card numbers.</span></div>
-        <div class="card"><b>3. Pair your phone</b><span class="hint">Scan the code on the board with your phone’s camera. The phone becomes the scanner.</span></div>
-        <div class="card"><b>4. Cards up</b><span class="hint">Pupils turn the card so their letter is at the top and hold it up. Pan the phone slowly across the room; names turn green as they come in.</span></div>
+        <div class="card"><b>3. Pair the iPad</b><span class="hint">Scan the code on the board with the iPad’s camera (a phone works too). It becomes the scanner. <b>Check the scanner</b> tries a few cards before the lesson.</span></div>
+        <div class="card"><b>4. Cards up</b><span class="hint">Pupils turn the card so their letter is at the top and hold it up. Pan the iPad slowly across the room; names light up as they come in.</span></div>
       </section>
       <section class="cq-print"><div class="cq-print-head"><h2>Cards to print</h2>
         <label>Cards <select id="cq-n">${[16, 24, 32, 40].map(x => `<option ${x === n ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <div class="seg" role="radiogroup" aria-label="Card size"><button class="${big ? '' : 'on'}" data-size="std" aria-pressed="${!big}">Two to a page</button><button class="${big ? 'on' : ''}" data-size="big" aria-pressed="${big}">Big: one to a page</button></div>
         <button class="btn primary" data-act="print">Print the cards</button></div>
-        <p class="hint">Two cards to a page. Each pupil keeps the same number every time: with a class list, card 1 is the first pupil on the list, and so on.</p>
-        <div class="cq-sheet">${Array.from({ length: n }, (_, i) => `<div class="cq-card">${CARDSCAN.cardSVG(i + 1)}<span class="cq-tip">Turn your answer to the top</span></div>`).join('')}</div>
+        <p class="hint">${big ? 'One big card to a page, for a big room or the sports hall: it reads from twice as far away.' : 'Two cards to a page.'} Each pupil keeps the same card for good: his number shows beside his name on the Class lists page. A new pupil takes the lowest free number.</p>
+        <div class="cq-sheet ${big ? 'big' : ''}">${Array.from({ length: n }, (_, i) => `<div class="cq-card">${CARDSCAN.cardSVG(i + 1)}<span class="cq-tip">Turn your answer to the top</span></div>`).join('')}</div>
       </section></div>`;
     app.querySelector('[data-act=print]').onclick = () => window.print();
     app.querySelector('#cq-n').onchange = e => { const u = new URL(location.href); u.searchParams.set('n', e.target.value); location.href = u; };
+    app.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { const u = new URL(location.href); if (b.dataset.size === 'big') u.searchParams.set('size', 'big'); else u.searchParams.delete('size'); location.href = u; });
   }
 
   /* ---------- the board ---------- */
@@ -50,7 +52,7 @@
     G = { setId, title: data.title || 'Untitled set', subject: THEME.subjectFor(data), all: questions,
       settings: { count: Math.min(10, questions.length), time: 30, order: 'shuffle' },
       phase: 'setup', list: [], i: 0, q: null, order: [], answers: {}, endAt: 0, scores: {}, streaks: {}, log: [], seen: new Set(),
-      code: String(Math.floor(100000 + Math.random() * 900000)), secret: LB.rid(16), startedAt: 0 };
+      code: String(Math.floor(100000 + Math.random() * 900000)), secret: LB.rid(16), startedAt: 0, check: {} };
     document.title = `Ludus · Card quiz · ${G.title}`;
     THEME.takeover(G.subject, render);
     CF.recent().then(r => { ui.cfRecent = r; if (G.phase === 'setup') render(); });
@@ -83,7 +85,7 @@
 
   // Cards in play: the class list's pupils (card 1 = first on the list), or every card the scanner has seen
   function roster() {
-    if (ui.cf) return CF.live(ui.cf.data).slice(0, CARDSCAN.MAX).map((p, i) => ({ card: i + 1, name: p.name, id: p.id }));
+    if (ui.cf) return CF.live(ui.cf.data).filter(p => p.card >= 1 && p.card <= CARDSCAN.MAX).sort((a, b) => a.card - b.card).map(p => ({ card: p.card, name: p.name, id: p.id }));
     return [...G.seen].sort((a, b) => a - b).map(n => ({ card: n, name: `Card ${n}` }));
   }
   const nameOf = n => { const r = roster().find(x => x.card === n); return r ? r.name : `Card ${n}`; };
@@ -91,7 +93,13 @@
 
   // Readings from the phone or this computer's camera
   function took(cards) {
-    if (!cards || G.phase !== 'open') return;
+    if (!cards) return;
+    if (G.phase === 'check') {
+      Object.entries(cards).forEach(([k, letter]) => { const n = +k; if (n >= 1 && n <= CARDSCAN.MAX && LET.includes(letter)) { G.check[n] = { letter, at: Date.now() }; G.seen.add(n); } });
+      const c = document.getElementById('cq-check'); if (c) c.innerHTML = checkGridHTML(); else render();
+      return;
+    }
+    if (G.phase !== 'open') return;
     let changed = false;
     Object.entries(cards).forEach(([k, letter]) => {
       const n = +k; if (!(n >= 1 && n <= CARDSCAN.MAX) || !LET.includes(letter) || !inRoster(n)) return;
@@ -119,6 +127,7 @@
     G.endAt = G.settings.time ? Date.now() + G.settings.time * 1000 : 0;
     if (cam) cam.reset();
     pushState(true); render();
+    if (!G.endAt) chime();
   }
   function reveal() {
     if (G.phase !== 'open') return;
@@ -178,17 +187,69 @@
     } catch (e) { ui.useCam = false; cam = null; ui.err = 'The camera couldn’t start. Allow it for this site in the browser, then try again.'; render(); }
   }
 
+  /* ---------- the scanner check: hold up cards before the lesson and see what reads ---------- */
+  function startCheck() { G.phase = 'check'; G.check = {}; if (cam) cam.reset(); pushState(true); render(); }
+  function checkGridHTML() {
+    const nums = Object.keys(G.check).map(Number).sort((a, b) => a - b);
+    if (!nums.length) return `<p class="hint cq-wait">Nothing read yet. Hold a card up two or three metres from the camera.</p>`;
+    return `<div class="cq-tiles">${nums.map(n => `<div class="cq-tile in" title="Card ${n}"><span class="n">${n}</span>${esc(ui.cf ? nameOf(n) : 'Card ' + n)}<b>${G.check[n].letter}</b></div>`).join('')}</div>`;
+  }
+  function checkHTML() {
+    return `<div class="cq-game"><div class="cq-head"><span class="qlabel">Scanner check</span></div>
+      <h1 class="cq-q" style="font-size:clamp(26px,3.4vw,40px)">Hold up some cards.</h1>
+      <p class="lede" style="margin:0">Each card the camera reads appears here with the letter at its top. Turn a card to check its letters, and try the back of the room.</p>
+      <div id="cq-check">${checkGridHTML()}</div>
+      <div class="cq-acts"><button class="btn primary" data-act="check-done">Done</button></div>
+      <aside class="cq-side">${phoneHTML(true)}${camHTML()}${musicHTML()}</aside></div>`;
+  }
+
+  /* ---------- music and the Cards up sound: the same tracks, volume and mute as live games ---------- */
+  const pref = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const MK = (cfg.storagePrefix || 'ludus') + '.music';
+  const music = {
+    el: null, key: null, vol: pref.get(MK + 'Vol', 0.5), muted: pref.get(MK + 'Muted', false), armed: false,
+    want(key) {
+      if (!this.armed || key === this.key) return;
+      this.key = key;
+      if (this.el) { this.el.pause(); this.el = null; }
+      if (!key) return;
+      const own = key === 'end' ? null : THEME.music(G.subject, key === 'game' ? 'classic' : 'lobby');
+      const a = new Audio(own || `assets/music/${key === 'game' ? 'classic' : key}.mp3`);
+      a.loop = key !== 'end'; a.volume = this.muted ? 0 : this.vol; this.el = a;
+      a.onerror = () => { if (own && this.el === a) { a.src = `assets/music/${key === 'game' ? 'classic' : key}.mp3`; a.play().catch(() => {}); } };
+      a.play().catch(() => {});
+    },
+    mute() { this.muted = !this.muted; pref.set(MK + 'Muted', this.muted); if (this.el) this.el.volume = this.muted ? 0 : this.vol; },
+    setVol(v) { this.vol = v; pref.set(MK + 'Vol', v); if (this.el && !this.muted) this.el.volume = v; }
+  };
+  const musicKey = () => !G ? null : G.phase === 'ended' ? 'end' : G.phase === 'open' || G.phase === 'reveal' ? 'game' : 'lobby';
+  let actx = null;
+  function chime() {
+    if (music.muted) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime;
+      [[659.25, 0], [987.77, .12]].forEach(([f, d]) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.25 * music.vol + .05, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .5);
+        o.start(t + d); o.stop(t + d + .55);
+      });
+    } catch (e) { /* no sound here */ }
+  }
+  const musicHTML = () => `<div class="music cq-music" role="group" aria-label="Music"><button class="btn small ghost" data-act="music-mute" aria-pressed="${music.muted}">${music.muted ? '♪ Off' : '♪ On'}</button><label class="sr" for="music-vol">Music volume</label><input type="range" id="music-vol" min="0" max="1" step="0.05" value="${music.vol}" ${music.muted ? 'disabled' : ''}></div>`;
+
   /* ---------- drawing ---------- */
   const phoneLive = () => ui.phone && Date.now() - ui.phoneAt < 60000;
   function phoneHTML(small) {
     return phoneLive()
-      ? `<div class="cq-phone on"><span class="dot"></span><b>Phone connected</b><span class="hint">It reads the cards; names stay on this board.</span></div>`
-      : `<div class="cq-phone ${small ? 'small' : ''}"><div class="cq-qr">${qrSVG(scanLink())}</div><div><b>Pair your phone</b><span class="hint">Scan this with your phone’s camera and tap <b>Start the camera</b>. Or use this computer’s camera for a small group.</span></div></div>`;
+      ? `<div class="cq-phone on"><span class="dot"></span><b>Scanner connected</b><span class="hint">It reads the cards; names stay on this board.</span></div>`
+      : `<div class="cq-phone ${small ? 'small' : ''}"><div class="cq-qr">${qrSVG(scanLink())}</div><div><b>Pair the iPad</b><span class="hint">Scan this with the iPad’s or a phone’s camera and tap <b>Start the camera</b>. Or use this computer’s camera for a small group.</span></div></div>`;
   }
   function setupHTML() {
     const s = G.settings, r = roster();
     const cl = ui.cf
-      ? `<div class="cq-class"><b>${esc(ui.cf.data.name)}</b> <span class="hint">${r.length} pupils, cards 1 to ${r.length}</span> <button class="btn small ghost" data-act="cl-close">Use a different list</button>
+      ? `<div class="cq-class"><b>${esc(ui.cf.data.name)}</b> <span class="hint">${r.length} pupils with cards${CF.live(ui.cf.data).length > r.length ? ` (${CF.live(ui.cf.data).length - r.length} over card 40 have none)` : ''}</span> <button class="btn small ghost" data-act="cl-close">Use a different list</button>
          <details><summary>Card numbers</summary><ol class="cq-numbers">${r.map(x => `<li><b>${x.card}</b> ${esc(x.name)}</li>`).join('')}</ol></details></div>`
       : `<div class="cq-class"><span class="hint">Open a class list to put names to card numbers. Without one, the board shows card numbers.</span>
          <div class="row">${CF.supported ? `<button class="btn small" data-act="cl-pick">Open a class list</button>` : `<label class="btn small">Open a class list<input type="file" id="cl-file" accept=".json,application/json" hidden></label>`}
@@ -200,9 +261,9 @@
         <label class="tog-row"><input type="checkbox" id="cq-auto" ${s.autoReveal ? 'checked' : ''}> Show the answer as soon as every pupil on the class list is in</label>
         <h3>Class list</h3>${cl}
         ${ui.err ? `<p class="note-bad">${esc(ui.err)}</p>` : ''}
-        <div class="row" style="margin-top:18px"><button class="btn primary big-go" data-act="start">Start the quiz</button><a class="btn ghost" href="cards.html" target="_blank" rel="noopener">Print the cards</a></div>
+        <div class="row" style="margin-top:18px"><button class="btn primary big-go" data-act="start">Start the quiz</button><button class="btn" data-act="check">Check the scanner</button><a class="btn ghost" href="cards.html" target="_blank" rel="noopener">Print the cards</a></div>
       </div>
-      <div class="cq-col">${phoneHTML()}${camHTML()}</div></div>`;
+      <div class="cq-col">${phoneHTML()}${camHTML()}${musicHTML()}</div></div>`;
   }
   function camHTML() {
     return `<div class="cq-cam ${ui.useCam ? 'on' : ''}">${ui.useCam ? `<div class="cq-vid"><video id="cq-video" muted playsinline></video><canvas id="cq-overlay"></canvas></div>` : ''}
@@ -210,8 +271,10 @@
   }
   function tilesHTML() {
     const r = roster(), right = G.phase === 'reveal' ? G.order.indexOf(G.q.correct) : -1;
-    if (!r.length) return `<p class="hint cq-wait">Cards appear here as the phone reads them.</p>`;
-    return `<div class="cq-tiles">${r.map(x => {
+    if (!r.length) return `<p class="hint cq-wait">Cards appear here as the scanner reads them.</p>`;
+    const waiting = ui.cf && G.phase === 'open' ? r.filter(x => G.answers[x.card] == null) : [];
+    const wait = waiting.length && waiting.length < r.length ? `<p class="cq-waiting"><b>Still waiting for ${waiting.length}:</b> ${waiting.slice(0, 12).map(x => esc(x.name)).join(', ')}${waiting.length > 12 ? ` and ${waiting.length - 12} more` : ''}</p>` : '';
+    return wait + `<div class="cq-tiles">${r.map(x => {
       const a = G.answers[x.card], cls = a == null ? '' : right < 0 ? 'in' : a === right ? 'ok' : 'no';
       return `<div class="cq-tile ${cls}" title="Card ${x.card}"><span class="n">${x.card}</span>${esc(x.name)}${right >= 0 && a != null ? `<b>${LET[a]}</b>` : ''}</div>`;
     }).join('')}</div>`;
@@ -230,7 +293,7 @@
       <div class="cq-acts">${G.phase === 'open' ? `<button class="btn primary" data-act="reveal">Show the answer <kbd>Enter</kbd></button>` : `<button class="btn primary" data-act="next">${G.i + 1 < G.list.length ? 'Next question' : 'See the results'} <kbd>Enter</kbd></button>`}
         <button class="btn ghost small" data-act="end">End the quiz</button></div>
       ${G.phase === 'reveal' ? boardHTML(5) : ''}
-      <aside class="cq-side">${phoneHTML(true)}${camHTML()}</aside></div>`;
+      <aside class="cq-side">${phoneHTML(true)}${camHTML()}${musicHTML()}</aside></div>`;
   }
   function boardHTML(n) {
     const rk = ranked().slice(0, n);
@@ -255,7 +318,7 @@
   function render() {
     if (!G) return;
     const keepCam = cam && document.getElementById('cq-video');
-    const h = G.phase === 'setup' ? setupHTML() : G.phase === 'ended' ? endedHTML() : questionHTML();
+    const h = G.phase === 'setup' ? setupHTML() : G.phase === 'check' ? checkHTML() : G.phase === 'ended' ? endedHTML() : questionHTML();
     // Keep a running camera's video element across redraws
     const v = keepCam ? document.getElementById('cq-video').parentNode : null;
     app.innerHTML = `<div class="wrap cq-wrap">${h}</div>`;
@@ -263,6 +326,7 @@
     if (G.phase === 'open' || G.phase === 'reveal') LB.typeset && LB.typeset(app);
     clearInterval(tickT);
     if (G.phase === 'open' && G.endAt) tickT = setInterval(tick, 250);
+    music.want(musicKey());
   }
   function liveUpdate() {
     const t = document.getElementById('cq-tiles-slot'); if (t) t.innerHTML = tilesHTML();
@@ -274,7 +338,7 @@
     const t = document.getElementById('cq-timer'), cue = document.getElementById('cq-cue');
     if (t) t.textContent = left;
     if (cue) cue.textContent = left === 0 ? 'Cards up!' : 'Think, then turn your card';
-    if (left === 0) { clearInterval(tickT); cue && cue.classList.add('go'); }
+    if (left === 0) { clearInterval(tickT); cue && cue.classList.add('go'); chime(); }
   }
 
   /* ---------- events ---------- */
@@ -283,9 +347,13 @@
     if (c) G.settings.count = +c.value; if (t) G.settings.time = +t.value; if (a) G.settings.autoReveal = a.checked;
   }
   app.addEventListener('click', e => {
+    if (G && !music.armed) { music.armed = true; setTimeout(() => music.want(musicKey()), 0); }
     const b = e.target.closest('[data-act]'); if (!b || !G) return;
     const act = b.dataset.act;
+    if (act === 'music-mute') { music.mute(); return render(); }
     if (act === 'start') { readSetup(); start(); }
+    if (act === 'check') { readSetup(); startCheck(); }
+    if (act === 'check-done') { G.phase = 'setup'; pushState(); render(); }
     if (act === 'reveal') reveal();
     if (act === 'next') next();
     if (act === 'end') finish();
@@ -302,6 +370,7 @@
     if (!G) return;
     if (e.target.id === 'cl-file' && e.target.files[0]) useClass('file', null, e.target.files[0]);
     if (['cq-count', 'cq-time', 'cq-auto'].includes(e.target.id)) readSetup();
+    if (e.target.id === 'music-vol') music.setVol(+e.target.value);
   });
   document.addEventListener('keydown', e => {
     if (!G || (e.target.closest && e.target.closest('input,select,textarea'))) return;

@@ -299,7 +299,8 @@ L.tour = (() => {
   }
   function step(d) { const n = i + d; if (n < 0) return; if (n >= steps.length) return stop(); i = n; show(); }
   function stop() { if (el) el.classList.remove('on'); document.documentElement.classList.remove('touring'); }
-  function start(list) { steps = (list || []).filter(Boolean); if (!steps.length) return; i = 0; build().classList.add('on'); document.documentElement.classList.add('touring'); show(); }
+  // A step marked only: true belongs to one kind of game or screen, so it's left out when its element isn't showing
+  function start(list) { steps = (list || []).filter(Boolean).filter(st => !st.only || q(st.sel)); if (!steps.length) return; i = 0; build().classList.add('on'); document.documentElement.classList.add('touring'); show(); }
   return { start, stop, open: () => !!(el && el.classList.contains('on')) };
 })();
 L.helpButton = (title = 'Guided tour (?)') => `<button class="help-btn" data-act="help" title="${L.esc(title)}" aria-label="Guided tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4h.01"/></svg></button>`;

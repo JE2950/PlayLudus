@@ -139,16 +139,16 @@ A right answer scores 1,000. Every fifth question is a bonus round worth double.
 
 ## Card quiz (paper cards and your phone)
 
-For a class without devices that still gets each pupil's answer. Each pupil holds a printed card; your phone reads the whole room and the board runs the game.
+For a class without devices that still gets each pupil's answer. Each pupil holds a printed card; a school iPad or your phone reads the whole room and the board runs the game. Music plays as in live games, with the same mute and volume, and a chime marks **Cards up!**.
 
-1. **Print the cards:** under **Other tools** in the library, click **🃏 Card quiz**, choose how many and click **Print the cards**. Print on matt white card or paper, two to a page. Don't laminate: shine stops the camera reading them.
-2. **Start:** open a set and click **🃏 Card quiz**. Choose the number of questions and the thinking time. Open your class list to put names to cards: card 1 is the first pupil on the list, card 2 the second, and so on (**Card numbers** shows the list to hand out). Without a class list the board shows card numbers.
-3. **Pair your phone:** scan the code on the board with your phone's camera and tap **Start the camera**. The board says **Phone connected**. For a small group round a table, **Use this computer's camera** instead.
-4. **Play:** each question goes up with answers A to D. When the board says **Cards up!**, pupils turn their card so their letter is at the top and hold it up. Pan the phone slowly across the room; each pupil's name turns blue on the board when his card is read, without showing his answer. A pupil who changes his mind can turn his card again before you show the answer. Press **Enter** to show the answer and the leaderboard, and **Enter** again for the next question.
+1. **Print the cards:** under **Other tools** in the library, click **🃏 Card quiz**, choose how many and click **Print the cards**. Print on matt white card or paper, two to a page, or choose **Big: one to a page** for a big room or the sports hall. Don't laminate: shine stops the camera reading them.
+2. **Start:** open a set and click **🃏 Card quiz**. Choose the number of questions and the thinking time. Open your class list to put names to cards: each pupil keeps the same card number for good, shown beside his name on the Class lists page and under **Card numbers** on the board. A new pupil takes the lowest free number. Without a class list the board shows card numbers.
+3. **Pair the iPad:** scan the code on the board with a school iPad's camera (a phone works too) and tap **Start the camera**. The board says **Scanner connected**, and the iPad stays awake while it scans. **1×, 2×, 3×** on the iPad zoom in for the back of the room. Before the first lesson, **Check the scanner** shows every card the iPad reads, with its letter, so you can test the room. For a small group round a table, **Use this computer's camera** instead.
+4. **Play:** each question goes up with answers A to D. When the board says **Cards up!**, pupils turn their card so their letter is at the top and hold it up. Pan the iPad slowly across the room; each pupil's name turns blue on the board when his card is read, without showing his answer, and **Still waiting for** lists the names not yet read. A pupil who changes his mind can turn his card again before you show the answer. Press **Enter** to show the answer and the leaderboard, and **Enter** again for the next question.
 
 A right answer scores 1,000, plus 100 for each answer in a row (up to 400), and every fifth question is a bonus round worth double. At the end the board shows the podium, the class's accuracy and the trickiest questions. **Save to the class list** records the game in the class list file like a live game, **Play the ones we got wrong** runs those questions again, and **Download the answers** gives a spreadsheet of every pupil's answers.
 
-**Privacy:** names stay on your laptop. The phone only sees card numbers, and the readings pass through the live-game service without being stored.
+**Privacy:** names stay on your laptop. The iPad only sees card numbers, and the readings pass through the live-game service without being stored.
 
 **Getting good readings:** stand two to five metres from the cards and pan section by section in a big room. Pupils hold the card flat and still, with fingers on the white edge. Good light helps; avoid a window behind the pupils.
 

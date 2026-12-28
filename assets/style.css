@@ -1198,6 +1198,8 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .cq-steps .card{padding:18px;display:flex;flex-direction:column;gap:6px}
 .cq-print-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .cq-print-head h2{margin:0;flex:1}
+.cq-waiting{margin:8px 0 0;font-size:15px;color:var(--muted)}
+.cq-music{display:flex;align-items:center;gap:8px;margin-top:14px}
 .cq-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:16px}
 .cq-card{background:#fff;border-radius:14px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
 .cq-card .card-svg{width:100%;height:auto;display:block}
@@ -1211,6 +1213,9 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
   .cq-card:nth-child(2n){border-bottom:0;page-break-after:always;break-after:page}
   .cq-card .card-svg{width:118mm;height:118mm}
   .cq-tip{display:block;margin-top:2mm}
+  .cq-sheet.big .cq-card{height:268mm;border-bottom:0;page-break-after:always;break-after:page}
+  .cq-sheet.big .cq-card .card-svg{width:182mm;height:182mm}
+  .cq-sheet.big .cq-tip{font-size:14pt}
   .look-theme{display:none!important}
 }
 .cq-wrap{max-width:1280px}

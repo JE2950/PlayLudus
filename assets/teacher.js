@@ -266,7 +266,7 @@ const TOURS = {
     { sel: '#search', title: 'Find a set', text: 'Type part of a name or a tag. A subject works too: type Latin, French, Geography or History. In Other teachers’ sets you can also search by teacher.' },
     { sel: '[data-act="new-set"]', title: 'Make a set', text: 'Opens an empty set in the editor. Type questions in, or paste them from Excel or Quizlet. It saves as you go.' },
     { sel: '.card', title: 'Each set', ev: 'retrieval', text: 'Host live game runs it on the board with the class joining on their laptops. Play solo tries it yourself. Assign gives pupils a code to play it on their own, choosing from games such as Tower defence, Maze chase and Hangman while the code is open. The coloured label shows the subject, which sets the look, music, runners and treasures.' },
-    { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Other tools', ev: 'games', text: 'Le Petit Bistro and Officina Scribarum, the French restaurant game and the Latin scribes’ workshop; Card quiz, a class quiz with paper cards and your phone; and a link to JE Learning Tools.' },
+    { sel: '.rail h3 + a.fold, .rail a.fold', title: 'Other tools', ev: 'games', text: 'Le Petit Bistro and Officina Scribarum, the French restaurant game and the Latin scribes’ workshop; Card quiz, a class quiz with paper cards and an iPad; and a link to JE Learning Tools.' },
     { sel: '[data-act="fav"]', title: 'Favourites', text: 'The star keeps a set in Favourites at the top of the list, for the sets you use every week.' },
     { sel: 'a[href="classlists.html"]', title: 'Class lists', ev: 'spacing', text: 'Your pupils’ full names and each one’s record across games, kept in a file on this computer. Use one when you host and pupils pick their name, then review their own weak questions first.' },
     { sel: '[data-act="assignments"]', title: 'Assignments', ev: 'repeat', text: 'Every code you have handed out, with each pupil’s plays, scores and the questions they keep getting wrong. Open a folder and use Share for revision to give pupils a choice of sets.' },
@@ -286,6 +286,7 @@ const TOURS = {
     { sel: '[data-act="worksheet"]', title: 'Worksheets', ev: 'retrieval', text: 'Prints this set as a match up, crossword, gap fill, word search, anagrams or multiple choice sheet, with the answers on a separate page.' },
     { sel: '.q-prev', title: 'What pupils see', text: 'A preview of the question as it will look on a pupil’s screen, with the right answer marked.' },
     { sel: '[data-act="tools"][data-tool="class"]', title: 'No devices?', ev: 'formative', text: 'Class quiz runs the set as a gameshow on the projector: the boys write answers on whiteboards and you click the class’s answer. Wheel and boxes pick questions at random for the class.' },
+    { sel: 'a[href^="cards.html?set="]', title: 'Card quiz', ev: 'formative', text: 'Every pupil holds up a printed card turned to his answer, and a school iPad reads the whole room. You see each pupil’s answer, not just the class’s, with no pupil devices. Print the cards from Other tools.' },
     { sel: '[data-act="host-link"], [data-act="play"]', title: 'Use it', text: 'Host live game runs it with the class. Play solo lets you try it first.' }
   ],
   worksheet: () => [
@@ -342,7 +343,7 @@ function renderLibrary() {
   rail += ui.newFolder
     ? `<form class="inline-form" data-form="new-folder"><label class="sr" for="new-folder-name">Folder name</label><input id="new-folder-name" placeholder="e.g. Year 8 set 4" data-autofocus maxlength="60"><button class="btn small primary">Add</button></form>`
     : `<button class="btn ghost small" data-act="new-folder" style="justify-content:flex-start">+ New folder</button>`;
-  rail += `<h3>Other tools</h3><a class="fold" style="text-decoration:none;color:inherit" href="bistro/" title="A French restaurant game: solo, tutorials and class games"><span class="lbl">🥖 Le Petit Bistro</span></a><a class="fold" style="text-decoration:none;color:inherit" href="officina/" title="A Latin scribes&#39; workshop game for CE Level 1: solo, tutorials and class games"><span class="lbl">🏛️ Officina Scribarum</span></a><a class="fold" style="text-decoration:none;color:inherit" href="cards.html" title="A class quiz with paper cards and your phone: how it works, and the cards to print"><span class="lbl">🃏 Card quiz</span></a><a class="fold" style="text-decoration:none;color:inherit" href="https://je2950.github.io/JELearningTools/" target="_blank" rel="noopener" title="JE Learning Tools: games, apps and resources (opens in a new tab)"><span class="lbl">🧰 JE Learning Tools ↗</span></a>`;
+  rail += `<h3>Other tools</h3><a class="fold" style="text-decoration:none;color:inherit" href="bistro/" title="A French restaurant game: solo, tutorials and class games"><span class="lbl">🥖 Le Petit Bistro</span></a><a class="fold" style="text-decoration:none;color:inherit" href="officina/" title="A Latin scribes&#39; workshop game for CE Level 1: solo, tutorials and class games"><span class="lbl">🏛️ Officina Scribarum</span></a><a class="fold" style="text-decoration:none;color:inherit" href="cards.html" title="A class quiz with paper cards and an iPad: how it works, and the cards to print"><span class="lbl">🃏 Card quiz</span></a><a class="fold" style="text-decoration:none;color:inherit" href="https://je2950.github.io/JELearningTools/" target="_blank" rel="noopener" title="JE Learning Tools: games, apps and resources (opens in a new tab)"><span class="lbl">🧰 JE Learning Tools ↗</span></a>`;
   rail += `</nav>`;
 
   let head = `<div class="main-head"><div>`;
@@ -869,7 +870,7 @@ function renderView() {
       <button class="btn" data-act="play" data-id="${s.id}" ${ok ? '' : 'disabled'}>▶ Play solo</button>
       ${own ? `<button class="btn" data-act="edit" data-id="${s.id}">Edit</button>` : `<button class="btn" data-act="dup" data-id="${s.id}">Copy to my sets</button>`}
       ${ok ? `<button class="btn" data-act="worksheet" data-id="${s.id}">🖨 Worksheets</button>` : ''}
-      ${ok ? `<button class="btn" data-act="tools" data-tool="class" data-id="${s.id}">📺 Class quiz</button>` : ''}${ok ? `<a class="btn" href="cards.html?set=${encodeURIComponent(s.id)}" title="Pupils hold up paper cards; your phone reads them">🃏 Card quiz</a>` : ''}
+      ${ok ? `<button class="btn" data-act="tools" data-tool="class" data-id="${s.id}">📺 Class quiz</button>` : ''}${ok ? `<a class="btn" href="cards.html?set=${encodeURIComponent(s.id)}" title="Pupils hold up paper cards; an iPad reads them">🃏 Card quiz</a>` : ''}
       ${ok ? `<button class="btn" data-act="tools" data-id="${s.id}">🎡 Wheel and boxes</button>` : ''}
       <button class="btn ghost" data-act="export" data-id="${s.id}">Export to Excel</button>
     </div></div>
@@ -923,7 +924,7 @@ function renderEditor() {
       : `<button class="btn" data-act="ask-swap" title="Each right answer becomes the question, and each question becomes its answer">⇄ Swap questions and answers</button>`) : ''}
     ${ok ? `<button class="btn" data-act="worksheet" data-id="${s.id}" title="Print a match up, crossword, gap fill, word search, anagrams or multiple choice sheet">🖨 Worksheets</button>` : ''}
     ${ok ? `<button class="btn" data-act="tools" data-tool="class" data-id="${s.id}" title="A gameshow on the projector for a class without devices: boys answer on whiteboards and you click the class's answer">📺 Class quiz</button>` : ''}
-    ${ok ? `<a class="btn" href="cards.html?set=${encodeURIComponent(s.id)}" title="A class quiz with paper cards: pupils hold up their answers and your phone reads the room">🃏 Card quiz</a>` : ''}
+    ${ok ? `<a class="btn" href="cards.html?set=${encodeURIComponent(s.id)}" title="A class quiz with paper cards: pupils hold up their answers and an iPad reads the room">🃏 Card quiz</a>` : ''}
     ${ok ? `<button class="btn" data-act="tools" data-id="${s.id}" title="Spin the wheel or open the boxes to pick questions for the class, on the projector">🎡 Wheel and boxes</button>` : ''}
     <span class="sp"></span>
     <span class="hint">Maths: wrap it in dollar signs, e.g. <code>$\\frac{3}{4}$</code>, <code>$x^2$</code>, <code>$\\sqrt{50}$</code></span>

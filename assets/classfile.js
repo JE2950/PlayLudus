@@ -14,7 +14,15 @@
   // A question's identity across sets and edits: its words and its answer, folded
   CF.qkey = q => L.foldAnswer(L.qText ? L.qText(q) : q.q) + '|' + L.foldAnswer(L.ansText ? L.ansText(q.answers[q.correct]) : q.answers[q.correct]);
   CF.blank = (name, names) => ({ kind: 'ludus-class', version: 1, name: String(name || 'My class').slice(0, 60), created: new Date().toISOString(),
-    pupils: CF.cleanNames(names).map(n => ({ id: L.rid(8), name: n })), games: [], questions: {} });
+    pupils: CF.cleanNames(names).map((n, i) => ({ id: L.rid(8), name: n, card: i + 1 })), games: [], questions: {} });
+  /* Card quiz numbers: each pupil keeps his card for good. New pupils take the lowest number nobody has,
+     and a hidden pupil keeps his so his old card never scores for someone else. Returns true if any changed. */
+  CF.cards = d => {
+    const used = new Set(d.pupils.map(p => p.card).filter(n => n >= 1));
+    let changed = false, n = 1;
+    d.pupils.forEach(p => { if (!(p.card >= 1)) { while (used.has(n)) n++; p.card = n; used.add(n); changed = true; } });
+    return changed;
+  };
   CF.cleanNames = text => [...new Set(String(Array.isArray(text) ? text.join('\n') : text || '').split(/\n|,/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean).map(s => s.slice(0, 30)))];
   CF.valid = d => d && d.kind === 'ludus-class' && Array.isArray(d.pupils) && Array.isArray(d.games);
   CF.live = d => d.pupils.filter(p => !p.archived);
@@ -22,6 +30,7 @@
   CF.addNames = (d, text) => {
     const have = new Set(d.pupils.map(p => L.foldAnswer(p.name))), added = [];
     CF.cleanNames(text).forEach(n => { if (!have.has(L.foldAnswer(n))) { d.pupils.push({ id: L.rid(8), name: n }); have.add(L.foldAnswer(n)); added.push(n); } });
+    CF.cards(d);
     return added;
   };
 
@@ -72,6 +81,7 @@
     const f = await handle.getFile();
     const d = JSON.parse(await f.text());
     if (!CF.valid(d)) throw new Error('That file isn’t a Ludus class list.');
+    CF.cards(d);
     return d;
   }
   async function allowed(handle, write) {
@@ -97,6 +107,7 @@
   CF.fromFile = async file => {
     const data = JSON.parse(await file.text());
     if (!CF.valid(data)) throw new Error('That file isn’t a Ludus class list.');
+    CF.cards(data);
     return { id: null, handle: null, data, dirty: false, name: file.name };
   };
   CF.create = async (name, names) => {

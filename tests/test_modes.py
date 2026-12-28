@@ -51,3 +51,25 @@ def test_mode_plays(site, mode):
     board = h.inner_text('body')
     assert 'Hugo' in board
     end_game(h)
+
+
+def test_game_tour_only_covers_the_mode_on_screen(site):
+    """A Gold Rush tour talks about Gold Rush, not tower defence or the race, and has no Present step."""
+    s = site()
+    h = s.page('/host.html?set=s1', wait=2000)
+    h.click('[data-act=mode][data-mode=gold]')
+    code = open_game(h)
+    p = join_live(s, code, 'Hugo')
+    h.click('[data-act=start]'); h.wait_for_timeout(2000)
+    play(p, 2); h.wait_for_timeout(1500)
+    assert h.query_selector('[data-act=present]') is None
+    h.click('[data-act=help]'); h.wait_for_timeout(300)
+    n = int(h.text_content('.tour-step').split(' of ')[1])
+    seen = []
+    for _ in range(n):
+        seen.append(h.text_content('.tour-card'))
+        h.click('[data-tour=next]'); h.wait_for_timeout(120)
+    text = ' '.join(seen).lower()
+    assert 'gold rush on the board' in text and 'chest' in text
+    for bad in ['tower defence', 'the race', 'present mode']:
+        assert bad not in text, bad

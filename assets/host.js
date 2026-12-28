@@ -939,6 +939,19 @@ function musicKey() {
   if (G.phase === 'ended') return 'end';
   return null;
 }
+// What the board shows in each live mode, for the tour
+function modeTourText() {
+  const tail = ' The reward sits on top of the questions: a pupil only earns by answering right.';
+  const t = {
+    gold: 'Each pupil’s gold, with the latest finds and steals in the feed. After a right answer a pupil opens one of three chests.' + (G.settings.steal !== false ? ' A steal takes gold from another pupil.' : ' Steals are off.'),
+    crypto: 'Each pupil’s secrets, with hacks in the feed. A right answer opens a packet; a hack lets a pupil guess a leader’s password and take a share. A hacked pupil answers one right to reboot.',
+    factory: 'Each pupil’s cash and machines. Right answers build or upgrade machines that earn every few seconds; a wrong answer jams the factory for 5 seconds.',
+    race: `Each pupil’s car on the track. Right answers drive it forward, more on a streak; first to the ${G.settings.raceKm || 20} km flag.`,
+    climb: 'Each pupil’s tower. Right answers add floors, more on a streak; a wrong answer knocks the top floor off.',
+    snow: 'Points as in Classic, with frozen pupils marked. Three right in a row earns a snowball to freeze another pupil. Stop all throws from the bar above the board.'
+  }[G.settings.mode];
+  return (t || 'Each pupil’s progress in this mode.') + tail;
+}
 function musicHTML() {
   return `<div class="music" role="group" aria-label="Music">
     <button class="btn small ghost" data-act="music-mute" aria-pressed="${music.muted}" title="${music.muted ? 'Turn music on' : 'Mute music'}">${music.muted ? '♪ Off' : '♪ On'}</button>
@@ -1040,9 +1053,9 @@ const HOST_TOURS = {
   setup: () => [
     { sel: '.modes', title: 'Choose the game', ev: 'games', text: `${THEME.modes().classic}: points for every right answer, more for a streak, and a race on the board. ${THEME.modes().fishing}: right answers bring up ${THEME.treasure(G.subject) ? 'treasures' : 'fish'}, rarer with a streak. Tower defence: each boy defends his own map, and right answers build towers and keep them firing. Gameshow quiz and Win or lose: you set the pace, one question at a time for the whole class. Whack-a-Mole, Tower Climb, Grand Prix, Gold Rush, Snowball Fight, Factory and Code Breakers all ask the same questions; only the reward changes. Each shows its rules and options below once chosen.` },
     { sel: '[data-act="answers"]', title: 'Pick or type', ev: 'generation', text: 'Typing an answer takes recall, not recognition. Marking forgives capitals, spare spaces, accents left off and numbers written another way, such as 0.5 for ½.' },
-    { sel: '#challenges', title: 'Challenges', text: 'A pupil who thinks a typed answer was marked wrong unfairly can send it to you. You accept it for him, accept it for everyone, or reject it, from the side of the board.' },
+    { sel: '#challenges', only: true, title: 'Challenges', text: 'A pupil who thinks a typed answer was marked wrong unfairly can send it to you. You accept it for him, accept it for everyone, or reject it, from the side of the board.' },
     { sel: '.cl-box, #cl-file', title: 'Class list', ev: 'spacing', text: 'Open a class list file from this computer and pupils pick their name from it as they join. Each pupil then starts with the questions due for his own review. Full names stay in the file on this computer and never go online.' },
-    { sel: '.class-pick', title: 'Class', ev: 'spacing', text: 'Choose the class you are teaching. When the game ends, the class’s totals for each question join its review schedule, so the ones it gets wrong come back on the right days. No pupil names are saved.' },
+    { sel: '.class-pick', only: true, title: 'Class', ev: 'spacing', text: 'Choose the class you are teaching. When the game ends, the class’s totals for each question join its review schedule, so the ones it gets wrong come back on the right days. No pupil names are saved.' },
     { sel: '#minutes', title: 'How long', text: 'The questions are shuffled for each pupil and repeat until the time is up. Until I end it leaves the game running until you press End game.' },
     { sel: '#teams', title: 'Teams', ev: 'games', text: 'Two to four teams. Boys join the smallest team as they arrive, and you can shuffle the teams in the lobby. Team totals add up each boy’s points. There is no shop and nothing to buy.' },
     { sel: '#rankby', title: 'Ranking', text: 'Points, correct answers, or accuracy. Accuracy only ranks boys who have answered at least ten, so one lucky answer can’t win.' },
@@ -1055,11 +1068,11 @@ const HOST_TOURS = {
     { sel: '[data-act="start"]', title: 'Start', text: 'Starts the game on every screen at once.' }
   ],
   playing: () => [
-    { sel: '#siege', title: 'Tower defence on the board', ev: 'difficulty', text: classSiege() ? 'The class’s map. Every right answer from any pupil earns coins and keeps the towers firing. Auto-build spends the coins for you; switch it off to drag towers on yourself.' : 'A card for every boy: his walls, the wave he has reached and his towers. A card flashes red when his walls fall and green when he reaches a new wave.' },
-    { sel: '#mode-board', title: 'The mode on the board', ev: 'rewards', text: 'Each pupil’s gold, machines, floors or car, and the latest steals and hacks. The reward sits on top of the questions: a pupil only earns by answering right.' },
-    { sel: '.chal-list, .side-h', title: 'Challenges', text: 'Typed answers pupils think were marked wrong unfairly. Accept for everyone adds the answer to the accepted list for the rest of the game.' },
-    { sel: '#race', title: 'The race', ev: 'rewards', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
-    { sel: '[data-act="present"]', title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
+    { sel: '#siege', only: true, title: 'Tower defence on the board', ev: 'difficulty', text: classSiege() ? 'The class’s map. Every right answer from any pupil earns coins and keeps the towers firing. Auto-build spends the coins for you; switch it off to drag towers on yourself.' : 'A card for every boy: his walls, the wave he has reached and his towers. A card flashes red when his walls fall and green when he reaches a new wave.' },
+    MODE() ? { sel: '#mode-board > *, .m-feed, #board', title: MODE().label + ' on the board', ev: 'rewards', text: modeTourText() } : null,
+    { sel: '.chal-list', only: true, title: 'Challenges', text: 'Typed answers pupils think were marked wrong unfairly. Accept for everyone adds the answer to the accepted list for the rest of the game.' },
+    { sel: '#race', only: true, title: 'The race', ev: 'rewards', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
+    { sel: '[data-act="present"]', only: true, title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
     { sel: '#board', title: 'Leaderboard', ev: 'formative', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
     { sel: '#stats', title: 'Trickiest questions', ev: 'formative', text: 'The questions the class finds hardest, with the most common wrong answer. Useful for stopping the game and teaching that point.' },
     { sel: '[data-act="pause"], [data-act="resume-game"]', title: 'Pause and end', text: 'Pause freezes every pupil’s screen so you have their attention. End game shows the podium and the results to download.' }
@@ -1247,7 +1260,7 @@ function playingHTML() {
       <div class="stat"><div class="k">Time left</div><div class="v" id="host-time">${G.endAt ? fmtTime(G.endAt - Date.now()) : '∞'}</div></div>
       ${ui.confirmEnd
         ? `<span class="confirm">End the game for everyone? <button class="btn small danger" data-act="end">End game</button><button class="btn small ghost" data-act="no-end">Keep playing</button></span>`
-        : `${!fishing() && !classMode() ? '<button class="btn" data-act="present" id="present-btn" title="Show only the race, full screen (P)">Present</button>' : ''}<button class="btn ${G.paused ? 'primary' : ''}" data-act="${G.paused ? 'resume-game' : 'pause'}">${G.paused ? '▶ Resume' : '❚❚ Pause'}</button><button class="btn" data-act="ask-end">End game</button>`}
+        : `${!fishing() && !classMode() && !MODE() ? '<button class="btn" data-act="present" id="present-btn" title="Show only the race, full screen (P)">Present</button>' : ''}<button class="btn ${G.paused ? 'primary' : ''}" data-act="${G.paused ? 'resume-game' : 'pause'}">${G.paused ? '▶ Resume' : '❚❚ Pause'}</button><button class="btn" data-act="ask-end">End game</button>`}
     </div>
     ${kickConfirm()}
     ${classMode() ? clsBoardHTML() + `<div id="drawer">${pupilDrawer()}</div></div>` : ''}${classMode() ? '' : `

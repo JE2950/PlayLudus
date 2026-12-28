@@ -45,13 +45,13 @@ def test_letters_and_numbers_read_en_masse(site):
 def test_board_phone_answers_scores_and_results(site):
     s = site()
     b = s.page('/cards.html?set=s1', width=1280, wait=2500)
-    assert 'Pair your phone' in b.inner_text('body')
+    assert 'Pair the iPad' in b.inner_text('body')
     code, secret = b.evaluate('[CQ.G.code, CQ.G.secret]')
     # The phone: stand in for the camera and hand its readings to the page
     ph = s.page(f'/scan.html?c={code}&s={secret}', width=390, height=844, wait=1200)
     ph.evaluate("""() => { CARDSCAN.start = async o => { window.__read = o.onRead; return { stop(){}, reset(){} }; }; }""")
     ph.click('#go'); ph.wait_for_timeout(1500)
-    assert 'Phone connected' in b.inner_text('body')
+    assert 'Scanner connected' in b.inner_text('body')
     n = b.evaluate('CQ.G.all.length')
     b.select_option('#cq-count', str(n)); b.select_option('#cq-time', '0')
     b.click('[data-act=start]'); b.wait_for_timeout(800)
