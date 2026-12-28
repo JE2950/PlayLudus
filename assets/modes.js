@@ -54,10 +54,15 @@
     wrong: (p) => { if (p.score > 0) p.score--; return { note: p.score ? 'The top floor fell off' : '' }; },
     credit: p => { p.score++; return 1; },
     board: (ctx) => {
-      const ps = ctx.ranked().slice(0, 16), top = Math.max(6, ...ps.map(p => p.score));
-      return `<div class="m-skyline" style="--rows:${Math.min(top, 40)}">${ps.map(p => `<div class="m-tower" title="${esc(p.name)}: ${p.score} floors">
-        <div class="m-floors">${p.score ? `<div class="m-roof">${M.img('climb', 'roof', ctx.subject, '🏁')}</div>` : ''}${Array.from({ length: Math.min(p.score, 40) }, (_, i) => `<div class="m-floor" style="--i:${i}">${M.img('climb', i % 3 === 0 ? 'floor-a' : i % 3 === 1 ? 'floor-b' : 'floor-c', ctx.subject, '🟫')}</div>`).join('')}
-        <div class="m-base">${M.img('climb', 'base', ctx.subject, '🏛️')}</div></div><span class="m-tname">${esc(p.name)}</span><b>${p.score}</b></div>`).join('')}</div>`;
+      const ps = ctx.ranked().slice(0, 16);
+      // Drawn top-down: roof, the floors from the highest, then the ground floor. Up to 6 floors show; a label counts the rest.
+      const SHOW = 6, kind = i => ['floor-a', 'floor-b', 'floor-c'][i % 3];
+      return `<div class="m-skyline">${ps.map(p => {
+        const n = p.score, vis = Math.min(n, SHOW), hidden = n - vis;
+        const floors = Array.from({ length: vis }, (_, k) => vis - 1 - k).map(i => `<div class="m-floor">${M.img('climb', kind(i), ctx.subject, '🟫')}</div>`).join('');
+        return `<div class="m-tower" title="${esc(p.name)}: ${n} floors">
+        <div class="m-floors">${n ? `<div class="m-roof">${M.img('climb', 'roof', ctx.subject, '🏁')}</div>` : ''}${hidden ? `<div class="m-more">+${hidden} floors</div>` : ''}${floors}<div class="m-base">${M.img('climb', 'base', ctx.subject, '🏛️')}</div></div><span class="m-tname">${esc(p.name)}</span><b>${n}</b></div>`;
+      }).join('')}</div>`;
     },
     ui: { hud: S => ['Floors', nf(S.score)], gainText: r => `+${r.gain} floor${r.gain > 1 ? 's' : ''}` }
   };

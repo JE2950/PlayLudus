@@ -1161,11 +1161,13 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 /* Board: skyline */
 .m-skyline{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding:12px 6px 6px;margin-bottom:14px;min-height:260px;border-radius:18px;background:linear-gradient(#bfe3ff,#f3f8ff)}
 .m-tower{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px}
-.m-floors{display:flex;flex-direction:column-reverse;align-items:center}
-.m-floor{width:56px;height:16px;overflow:hidden;display:grid;place-items:center}
-.m-floor .m-art{width:56px;height:16px;object-fit:cover}
+.m-floors{display:flex;flex-direction:column;align-items:center}
+.m-floors>div{width:44px;line-height:0}
+.m-floors .m-art{width:44px;height:auto;display:block}
+.m-more{line-height:1.2!important;font-size:11px;font-weight:700;text-align:center;padding:2px 0;color:var(--muted,#6e6e73);width:auto!important}
+.m-floor{display:block}
 .m-floor .m-emoji{font-size:14px}
-.m-roof{order:99;width:56px}
+.m-roof{}
 .m-base{width:64px}
 .m-tname{font-size:12px;font-weight:600;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Board: race track */
