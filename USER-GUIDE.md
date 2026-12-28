@@ -137,6 +137,21 @@ Each question goes up on the board with four coloured answers. The boys write th
 
 A right answer scores 1,000. Every fifth question is a bonus round worth double. The class has three lifelines, once each: **50:50** hides two wrong answers, **+15 s** adds thinking time, **Double** doubles that question's points. At the end the board shows the score and the questions the class got wrong; **Play the ones we got wrong** runs a quick quiz on just those. **⛶ Full screen** fills the projector; press Esc to leave it.
 
+## Card quiz (paper cards and your phone)
+
+For a class without devices that still gets each pupil's answer. Each pupil holds a printed card; your phone reads the whole room and the board runs the game.
+
+1. **Print the cards:** under **Other tools** in the library, click **🃏 Card quiz**, choose how many and click **Print the cards**. Print on matt white card or paper, two to a page. Don't laminate: shine stops the camera reading them.
+2. **Start:** open a set and click **🃏 Card quiz**. Choose the number of questions and the thinking time. Open your class list to put names to cards: card 1 is the first pupil on the list, card 2 the second, and so on (**Card numbers** shows the list to hand out). Without a class list the board shows card numbers.
+3. **Pair your phone:** scan the code on the board with your phone's camera and tap **Start the camera**. The board says **Phone connected**. For a small group round a table, **Use this computer's camera** instead.
+4. **Play:** each question goes up with answers A to D. When the board says **Cards up!**, pupils turn their card so their letter is at the top and hold it up. Pan the phone slowly across the room; each pupil's name turns blue on the board when his card is read, without showing his answer. A pupil who changes his mind can turn his card again before you show the answer. Press **Enter** to show the answer and the leaderboard, and **Enter** again for the next question.
+
+A right answer scores 1,000, plus 100 for each answer in a row (up to 400), and every fifth question is a bonus round worth double. At the end the board shows the podium, the class's accuracy and the trickiest questions. **Save to the class list** records the game in the class list file like a live game, **Play the ones we got wrong** runs those questions again, and **Download the answers** gives a spreadsheet of every pupil's answers.
+
+**Privacy:** names stay on your laptop. The phone only sees card numbers, and the readings pass through the live-game service without being stored.
+
+**Getting good readings:** stand two to five metres from the cards and pan section by section in a big room. Pupils hold the card flat and still, with fingers on the white edge. Good light helps; avoid a window behind the pupils.
+
 ## Spin the wheel and Open the box
 
 Open a set and click **🎡 Wheel and boxes** to pick questions for the class on the projector. **Wheel** spins to a random question; **Show the answer** reveals it, and that question comes off the wheel. **Boxes** shows a numbered box for each question; click one to open it. **⛶ Full screen** fills the projector.
