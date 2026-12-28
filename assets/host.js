@@ -53,7 +53,8 @@ async function boot() {
   G = {
     code: null, setId, title: data.title || 'Untitled set', questions,
     subject: THEME.subjectFor(data), kx: null,
-    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0, answers: 'pick', challenges: true },
+    settings: { minutes: 10, rankBy: 'points', mode: 'classic', style: 'quiz' /* live games use answer buttons, or Tower defence; the other single-player games are for assignments only */, shuffle: true, teams: 0, answers: 'pick', challenges: true, raceKm: 20, steal: true, freezeS: 5, safeS: 20, hackOn: true, hackPct: 20 },
+    feed: [],
     accepted: {}, challenges: [],
     roster: null, rosterName: '', review: { how: 'open', n: 5 }, reviewFile: null,   // class list (names only) and review-first settings   // typed answers: extra answers accepted this game, and pupils' challenges
     paused: false, pausedAt: null,
@@ -108,7 +109,8 @@ async function pupilChannel(pid) {
     life: m => onLife(pid, m),
     tdq: () => { const p = G.pupils[pid]; if (p && pupilsBuild()) send(ch, 'td', tdFor(p)); },
     build: m => onBuild(pid, m),
-    challenge: m => onChallenge(pid, m)
+    challenge: m => onChallenge(pid, m),
+    act: m => onAct(pid, m)
   });
   if (ch) chans.set(pid, ch);
   return ch;
@@ -128,6 +130,24 @@ const classSiege = () => towerOn() && G.settings.towerMode === 'class';
 const pupilsBuild = () => classSiege() && G.settings.towerBuild === 'pupils';
 const wordStyle = () => window.GAMES && GAMES.isWord(G.settings.style);
 const playStyle = () => (classSiege() ? 'quiz' : wordStyle() && !playable().length ? 'quiz' : G.settings.style || 'quiz');   // a word game needs written answers
+/* The newer live modes (modes.js): Tower Climb, Grand Prix, Gold Rush, Snowball Fight, Factory, Code Breakers */
+const MODE = () => (G && window.MODES && MODES[G.settings.mode]) || null;
+const moleOn = () => G && G.settings.mode === 'classic' && G.settings.style === 'mole';
+function mctx() {
+  return { G, subject: G.subject, ranked,
+    feed: t => { G.feed.unshift({ t, at: Date.now() }); G.feed.length = Math.min(G.feed.length, 14); },
+    notify: (v, text, urgent) => { const c = chans.get(v.pid); if (c) send(c, 'mnote', { text, urgent: !!urgent, score: v.score, ms: msFor(v) }); } };
+}
+const msFor = p => { const m = MODE(); return m && m.pupil ? m.pupil(p, mctx()) : null; };
+function onAct(pid, m) {
+  const p = G.pupils[pid], ch = chans.get(pid), md = MODE();
+  if (!p || !ch || !md || !md.act || G.phase !== 'playing' || G.paused) return;
+  p.lastActive = Date.now();
+  const out = md.act(p, m || {}, mctx()); if (!out) return;
+  if (m && m.i != null && out.all) out.picked = m.i | 0;
+  send(ch, 'act', { ...out, score: p.score, ms: msFor(p) });
+  persist(); liveRender();
+}
 /* Typed answers: a typed question, or every question when the teacher picks "Pupils type every answer" (a picture answer can't be typed) */
 const typedPlay = () => G.settings.answers === 'type' && !towerOn() && !classMode();
 const typedQ = q => !!q && (q.typed || typedPlay()) && !LB.isImg(q.answers[q.correct]) && playStyle() === 'quiz' && !classMode();
@@ -169,7 +189,7 @@ const qById = id => G.questions.find(q => q.id === id);
 const fishing = () => G.settings.mode === 'fishing';
 const frenzyOn = () => !!(G.frenzyUntil && Date.now() < G.frenzyUntil);
 const val = p => (fishing() ? p.kg : p.score);            // the 'points' measure for the current mode
-const fmtVal = v => (fishing() ? LB.fmtCatch(v) : v.toLocaleString('en-GB'));
+const fmtVal = v => (fishing() ? LB.fmtCatch(v) : MODE() ? MODE().fmt(v) : v.toLocaleString('en-GB'));
 function qPayload(p) {
   if (boardStyle() && p.board) {
     const qs = p.board.items.map(qById);
@@ -199,7 +219,7 @@ function stateFor(p) {
     q: G.phase === 'playing' && !classMode() ? qPayload(p) : null,
     cls: G.phase === 'playing' && classMode() ? clsState(p) : null,
     lockMs: Math.max(0, p.lockUntil - Date.now()),
-    td: tdFor(p),
+    td: tdFor(p), ms: G.phase === 'playing' ? msFor(p) : null,
     final: G.phase === 'ended' ? finalFor(p) : null
   };
 }
@@ -258,6 +278,7 @@ function onAnswer(pid, m) {
   // Tower defence: each answer carries the pupil's defence (wave, lives, towers), for the board
   if (m.td && typeof m.td === 'object') p.td = { w: Math.max(0, Math.min(999, m.td.w | 0)), l: Math.max(0, Math.min(99, m.td.l | 0)), t: Math.max(0, Math.min(20, m.td.t | 0)), v: Math.max(0, Math.min(60, m.td.v | 0)), f: Math.max(0, Math.min(999, m.td.f | 0)) };
   if (G.phase !== 'playing' || G.paused) return send(ch, 'state', stateFor(p));
+  if (MODE() && MODE().blocked && MODE().blocked(p)) return send(ch, 'state', stateFor(p));
   if (p.lastResult && m.seq === p.lastResult.seq) return send(ch, 'result', p.lastResult); // resend a lost result
   if (m.seq !== p.seq) return send(ch, 'state', stateFor(p));
   const q = qById(p.cur), st = G.qstats[p.cur];
@@ -274,6 +295,7 @@ function onTyped(pid, m) {
   if (!p || !ch) return;
   p.lastActive = Date.now();
   if (G.phase !== 'playing' || G.paused) return send(ch, 'state', stateFor(p));
+  if (MODE() && MODE().blocked && MODE().blocked(p)) return send(ch, 'state', stateFor(p));
   if (p.lastResult && m.seq === p.lastResult.seq) return send(ch, 'result', p.lastResult);
   if (m.seq !== p.seq) return send(ch, 'state', stateFor(p));
   const q = qById(p.cur); if (!q) return;
@@ -319,6 +341,11 @@ function resolveChallenge(id, ok, forAll) {
   const ch = p && chans.get(c.pid);
   if (ch) send(ch, 'challenge', { at: c.at, status: c.status, text: c.text, gain: c.gain || 0, score: p.score, correct: p.correct });
   persist(); liveRender();
+}
+function modeBoardHTML() { const m = MODE(); return m && m.board && G.phase === 'playing' ? m.board(mctx()) : ''; }
+function feedHTML() {
+  if (!MODE() || !['gold', 'snow', 'crypto', 'race'].includes(G.settings.mode)) return '';
+  return `<h3 class="side-h">Latest</h3>${G.feed.length ? `<ul class="m-feed">${G.feed.slice(0, 8).map(f => `<li>${esc(f.t)}</li>`).join('')}</ul>` : `<p class="hint" style="margin-top:0">${{ gold: 'Steals and big finds appear here.', snow: 'Snowball throws appear here.', crypto: 'Hacks appear here.', race: 'Finishers appear here.' }[G.settings.mode]}</p>`}`;
 }
 function challengesHTML() {
   if (!challengesOn() || G.phase !== 'playing') return '';
@@ -372,6 +399,8 @@ function mark(p, q, right, choice, extra) {
   };
   const why = LB.whyFor(q, choice, right);
   if (why) { p.lastResult.why = why; if (!right) p.lastResult.lockMs += LB.WHY_MS; }
+  if (p._mres) { if (p._mres.prompt) p.lastResult.prompt = p._mres.prompt; if (p._mres.note) p.lastResult.note = p._mres.note; p._mres = null; }
+  if (MODE()) p.lastResult.ms = msFor(p);
   if (classSiege() && right) p.tdRight = (p.tdRight || 0) + 1;
   if (pupilsBuild() && right && p.tdRight % 5 === 0) p.tdTok = (p.tdTok || 0) + 1;
   if (pupilsBuild()) p.lastResult.td = tdFor(p);
@@ -425,6 +454,8 @@ function score(p, q, right, choice) {
       p.kg = Math.round((p.kg + catchMade.kg) * 10) / 10; p.catches++;
       if (!p.biggest || catchMade.kg > p.biggest.kg) p.biggest = { name: catchMade.name, tier: catchMade.tier, shape: catchMade.shape, icon: catchMade.icon, kg: catchMade.kg };
       if (!G.biggest || catchMade.kg > G.biggest.kg) G.biggest = { who: p.name, name: catchMade.name, tier: catchMade.tier, shape: catchMade.shape, icon: catchMade.icon, kg: catchMade.kg };
+    } else if (MODE()) {
+      p._mres = MODE().right(p, mctx()) || {}; gain = p._mres.gain || 0;
     } else {
       gain = Math.round(LB.BASE * multFor(p.streak)); p.score += gain;
     }
@@ -434,6 +465,7 @@ function score(p, q, right, choice) {
     const key = typeof choice === 'string' ? 't:' + choice : choice;   // typed answers are kept as words, picks as their number
     st.wrong[key] = (st.wrong[key] || 0) + 1;
     p.lockUntil = Date.now() + LB.WRONG_LOCK_MS;
+    if (MODE() && MODE().wrong) p._mres = MODE().wrong(p, mctx()) || {};
   }
   return { gain, catchMade };
 }
@@ -442,6 +474,7 @@ async function startGame() {
   G.phase = 'playing'; G.startedAt = Date.now();
   G.endAt = G.settings.minutes ? Date.now() + G.settings.minutes * 60000 : null;
   G.nextFrenzyAt = fishing() ? Date.now() + 120000 + Math.random() * 60000 : null;
+  G.feed = []; if (MODE() && MODE().init) MODE().init(G);
   if (classMode()) { G.endAt = null; G.cls = { order: shuffle(G.questions.map(q => q.id)).slice(0, G.settings.clsCount || 20), i: -1 }; return clsNext(); }
   setReviews();
   Object.values(G.pupils).forEach(p => { if (!p.cur || p.review) deal(p); send(chans.get(p.pid), 'state', stateFor(p)); });
@@ -560,6 +593,13 @@ function startTick() {
     }
     if (fishing()) frenzyTick();
     if (classMode()) clsTick();
+    const md = MODE();
+    if (md) {
+      if (md.tick) md.tick(mctx(), 0.25);
+      if (md.allDone && md.allDone(mctx())) return endGame();
+      // Every 2 seconds: fresh numbers to each pupil (cash, snowballs, a thaw) and to the board
+      if (!G.msAt || Date.now() - G.msAt > 2000) { G.msAt = Date.now(); if (md.pupil) Object.values(G.pupils).forEach(p => { const c = chans.get(p.pid); if (c) send(c, 'ms', { score: p.score, ms: msFor(p) }); }); liveRender(); }
+    }
   }, 250);
 }
 function stopTick() { clearInterval(tickTimer); tickTimer = null; }
@@ -741,6 +781,7 @@ function ranked() {
     if (by === 'correct') return b.correct - a.correct || val(b) - val(a) || a.name.localeCompare(b.name);
     // Accuracy: pupils with enough answers rank above those without, so one lucky answer can't win
     if (by === 'accuracy') return enough(b) - enough(a) || acc(b) - acc(a) || b.answered - a.answered || a.name.localeCompare(b.name);
+    if (MODE() && MODE().rank) return MODE().rank(a, b) || a.name.localeCompare(b.name);
     return val(b) - val(a) || b.correct - a.correct || a.name.localeCompare(b.name);
   });
 }
@@ -753,7 +794,7 @@ function reviewFor(p) {
 function finalFor(p) {
   const list = ranked();
   const tt = G.settings.teams ? teamTotals() : [], tp = tt.findIndex(t => t.i === p.team);
-  return { team: tp >= 0 ? { name: tt[tp].name, colour: tt[tp].colour, place: tp + 1, of: tt.length, total: fmtVal(tt[tp].total) } : null, rank: list.indexOf(p) + 1, of: list.length, score: p.score, kg: p.kg, biggest: p.biggest, mode: G.settings.mode, answered: p.answered, correct: p.correct, best: p.best, rankBy: G.settings.rankBy, review: reviewFor(p) };
+  return { team: tp >= 0 ? { name: tt[tp].name, colour: tt[tp].colour, place: tp + 1, of: tt.length, total: fmtVal(tt[tp].total) } : null, rank: list.indexOf(p) + 1, of: list.length, unit: MODE() ? MODE().unit : null, valText: MODE() ? MODE().fmt(p.score) : null, score: p.score, kg: p.kg, biggest: p.biggest, mode: G.settings.mode, answered: p.answered, correct: p.correct, best: p.best, rankBy: G.settings.rankBy, review: reviewFor(p) };
 }
 // One click: a revision set of the questions the class got wrong, and a homework code for it
 async function reviseFromGame() {
@@ -913,12 +954,14 @@ function liveRender() {
     if (c) c.textContent = Object.keys(G.pupils).length;
     const cn = document.getElementById('cls-n'); if (cn && G.cls) cn.textContent = Object.keys(G.cls.answers || {}).length;
     const tl = document.getElementById('teams-live'); if (tl) tl.innerHTML = teamsBarHTML();
+    const mb = document.getElementById('mode-board'); if (mb) mb.innerHTML = modeBoardHTML();
+    const hb = document.getElementById('mode-bar'); if (hb && MODE() && MODE().hostBar) hb.innerHTML = MODE().hostBar(G);
     updateRace();
     const d = document.getElementById('drawer');
     if (d && ui.pupil) { const sc = d.querySelector('.drawer'); const top = sc ? sc.scrollTop : 0; d.innerHTML = pupilDrawer(); typeset(d); const n2 = d.querySelector('.drawer'); if (n2) n2.scrollTop = top; }
   }, 300);
 }
-const rankLabels = () => ({ points: fishing() ? LB.catchLabel(G.subject) : 'Points', correct: 'Correct answers', accuracy: `Accuracy (${LB.MIN_FOR_ACCURACY}+ answers)` });
+const rankLabels = () => ({ points: fishing() ? LB.catchLabel(G.subject) : MODE() ? MODE().unit : 'Points', correct: 'Correct answers', accuracy: `Accuracy (${LB.MIN_FOR_ACCURACY}+ answers)` });
 
 /* One map for the class: every 5 right answers earns a boy a build, a new tower or a level on one */
 const tdFor = p => (pupilsBuild() ? { tokens: p.tdTok || 0, next: 5 - ((p.tdRight || 0) % 5), slots: siegeGame ? siegeGame.slots() : [] } : undefined);
@@ -972,7 +1015,7 @@ function setPresent(on) {
 }
 function updateRace() {
   if (towerOn()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateSiege(); }
-  const show = G.phase === 'playing' && !fishing() && Object.keys(G.pupils).length > 0;
+  const show = G.phase === 'playing' && !fishing() && !MODE() && Object.keys(G.pupils).length > 0;
   let box = document.getElementById('race');
   if (!show) { if (race) { race.stop(); race = null; } if (box) box.hidden = true; if (presenting) { presenting = false; document.body.classList.remove('presenting'); } return; }
   if (!box) { box = document.createElement('div'); box.id = 'race'; box.className = 'race'; box.setAttribute('aria-hidden', 'true'); document.body.insertBefore(box, app); }
@@ -1040,7 +1083,8 @@ function fishingRulesHTML() {
     <p class="hint" style="margin:0;max-width:60ch">${tr ? `Every right answer brings up a treasure, worth ${esc(tr.unit)}.` : 'Every right answer catches a fish.'} A streak raises the pupil’s lure level (up to 4), which roughly doubles the chance of Rare or better. A wrong answer ${tr ? 'finds nothing' : 'catches nothing'}, resets the streak and pauses the pupil for 2 seconds. About every 3 minutes a 30-second ${esc(THEME.modes().event)} doubles every ${tr ? 'find' : 'catch'}.</p>`;
 }
 function readSetup() {
-  if (G.settings.style !== 'tower') G.settings.style = 'quiz';
+  if (G.settings.style !== 'tower' && G.settings.style !== 'mole') G.settings.style = 'quiz';
+  if (MODE() && MODE().read) MODE().read(G.settings);
   const gc = document.getElementById('g-class');
   if (gc) { G.classId = gc.value; try { localStorage.setItem(cfg.storagePrefix + '.class.' + setId, gc.value); } catch (e) {} }
   const m = document.getElementById('minutes'), r = document.getElementById('rankby');
@@ -1064,11 +1108,13 @@ function setupHTML() {
       ${ui.classes && ui.classes.length ? `<label class="class-pick">Class <select id="g-class"><option value="">None: don’t save to a class</option>${ui.classes.map(c => `<option value="${c.id}" ${c.id === G.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <span class="hint">At the end, the class’s totals for each question go into its review schedule. No pupil names are saved.</span></label>` : ''}
       <div class="modes" role="radiogroup" aria-label="Game mode">
-        <button class="mode ${G.settings.mode === 'classic' && !towerOn() ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'classic' && !towerOn()}" data-act="mode" data-mode="classic"><b>${esc(THEME.modes().classic)}</b><span>Points for every right answer, boosted by streaks.</span></button>
+        <button class="mode ${G.settings.mode === 'classic' && !towerOn() && !moleOn() ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'classic' && !towerOn() && !moleOn()}" data-act="mode" data-mode="classic"><b>${esc(THEME.modes().classic)}</b><span>Points for every right answer, boosted by streaks.</span></button>
         <button class="mode fishing ${fishing() ? 'on' : ''}" role="radio" aria-checked="${fishing()}" data-act="mode" data-mode="fishing"><b>${esc(THEME.modes().fishing)}</b><span>${THEME.treasure(G.subject) ? 'Right answers bring up treasures. Streaks bring rarer, more valuable ones.' : 'Right answers catch fish. Streaks bring rarer, heavier fish.'}</span></button>
         <button class="mode ${towerOn() ? 'on' : ''}" role="radio" aria-checked="${towerOn()}" data-act="mode" data-mode="tower"><b>Tower defence</b><span>Each pupil defends a map. Right answers build towers and keep them firing.</span></button>
         <button class="mode ${G.settings.mode === 'gameshow' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'gameshow'}" data-act="mode" data-mode="gameshow"><b>Gameshow quiz</b><span>You set the pace. Everyone answers the same question against the clock, with lifelines and bonus rounds.</span></button>
         <button class="mode ${G.settings.mode === 'winlose' ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === 'winlose'}" data-act="mode" data-mode="winlose"><b>Win or lose</b><span>You set the pace. Pupils bet points on each answer: right wins the bet, wrong loses it.</span></button>
+        <button class="mode ${moleOn() ? 'on' : ''}" role="radio" aria-checked="${moleOn()}" data-act="mode" data-mode="mole"><b>Whack-a-Mole</b><span>The answers pop up on moles. Whack the right one.</span></button>
+        ${Object.entries(window.MODES || {}).map(([k, m]) => `<button class="mode ${G.settings.mode === k ? 'on' : ''}" role="radio" aria-checked="${G.settings.mode === k}" data-act="mode" data-mode="${k}"><b>${esc(m.label)}</b><span>${esc(m.blurb)}</span></button>`).join('')}
       </div>
       ${towerOn() ? `<div class="modes td-modes" role="radiogroup" aria-label="Tower defence">
         <button class="mode ${!classSiege() ? 'on' : ''}" role="radio" aria-checked="${!classSiege()}" data-act="tower-mode" data-tm="solo"><b>Each boy’s own map</b><span>Every pupil builds and defends his own map. The board shows every boy’s defences: walls, wave and towers.</span></button>
@@ -1078,7 +1124,7 @@ function setupHTML() {
         <button class="mode ${!pupilsBuild() ? 'on' : ''}" role="radio" aria-checked="${!pupilsBuild()}" data-act="tower-build" data-tb="auto"><b>Auto-build</b><span>The class’s right answers earn coins, and the board builds and levels up towers by itself. You can switch it off and drag towers on yourself.</span></button>
         <button class="mode ${pupilsBuild() ? 'on' : ''}" role="radio" aria-checked="${pupilsBuild()}" data-act="tower-build" data-tb="pupils"><b>Pupils build</b><span>Every 5 right answers earns a boy a build: he picks an empty base for a new tower, or a tower to level up, on his device.</span></button>
       </div>` : ''}
-      ${!towerOn() && !classMode() ? `<div class="field" style="align-items:center"><span class="qlabel">Answers</span><div class="seg" role="radiogroup" aria-label="Answers">
+      ${!towerOn() && !classMode() && !moleOn() ? `<div class="field" style="align-items:center"><span class="qlabel">Answers</span><div class="seg" role="radiogroup" aria-label="Answers">
         <button class="${G.settings.answers !== 'type' ? 'on' : ''}" role="radio" aria-checked="${G.settings.answers !== 'type'}" data-act="answers" data-a="pick">Pupils pick from the options</button>
         <button class="${G.settings.answers === 'type' ? 'on' : ''}" role="radio" aria-checked="${G.settings.answers === 'type'}" data-act="answers" data-a="type">Pupils type every answer</button></div>
         ${hasTyped() && G.settings.answers !== 'type' ? `<span class="hint">${G.questions.filter(q => q.typed).length} typed ${G.questions.filter(q => q.typed).length === 1 ? 'question asks' : 'questions ask'} for a written answer either way.</span>` : ''}
@@ -1092,6 +1138,8 @@ function setupHTML() {
       </div>
       ${G.settings.mode === 'gameshow' ? `<p class="hint" style="margin:0;max-width:60ch">20 seconds a question. A right answer scores 500 to 1,000 points: the faster, the more. Every fifth question is a bonus round worth double. Each pupil has three lifelines to use once in the game: 50:50 hides two wrong answers, +10 s adds time, Double doubles the next answer’s points.</p>`
       : G.settings.mode === 'winlose' ? `<p class="hint" style="margin:0;max-width:60ch">30 seconds a question. Before the answers appear, each pupil bets 100, 250 or 500 points. A right answer wins the bet; a wrong one loses it (never below zero).</p>`
+      : MODE() ? `${MODE().options ? `<div class="ed-row" style="justify-content:center">${MODE().options(G.settings)}</div>` : ''}${MODE().rules(G.settings, G.subject)}`
+      : moleOn() ? `<p class="hint" style="margin:0;max-width:60ch">Scored like Classic: ${LB.BASE} points per right answer, times the streak multiplier. Pupils see the question, then moles pop up holding the answers and duck back down. They whack the right one. A wrong answer resets the streak and pauses the pupil for 2 seconds.</p>`
       : fishing() ? fishingRulesHTML() : `<div class="tiers">${LB.TIERS.map(t => `<div class="tier"><b>${fmtMult(t.m)}</b><span>${t.label}</span></div>`).join('')}</div>
       <p class="hint" style="margin:0;max-width:56ch">${LB.BASE} points per correct answer, times the streak multiplier. A wrong answer resets the streak and pauses the pupil for 2 seconds.</p>`}
       <p class="err" id="setup-err" style="text-align:center"></p>
@@ -1149,7 +1197,7 @@ function boardRows() {
 }
 function boardHTML() {
   return `<div class="lb">
-    <div class="lb-row lb-head"><span class="lb-rank">#</span><span class="lb-name">Name</span><span class="lb-num">${fishing() ? 'Catch' : 'Points'}</span><span class="lb-num">Correct</span><span class="lb-num">Accuracy</span>${G.phase === 'playing' ? '<span></span>' : ''}</div>
+    <div class="lb-row lb-head"><span class="lb-rank">#</span><span class="lb-name">Name</span><span class="lb-num">${fishing() ? 'Catch' : MODE() ? esc(MODE().unit) : 'Points'}</span><span class="lb-num">Correct</span><span class="lb-num">Accuracy</span>${G.phase === 'playing' ? '<span></span>' : ''}</div>
     <div class="lb-body" id="board">${boardRows()}</div></div>`;
 }
 function statsHTML() {
@@ -1161,7 +1209,7 @@ function statsHTML() {
   const bigHTML = fishing() ? `<h3 class="side-h">${LB.catchUnit(G.subject) ? 'Best treasure so far' : 'Biggest catch so far'}</h3>${big
     ? `<div class="big-catch">${LB.catchSVG(big, 96)}<div><b>${esc(big.who)}</b><span style="color:${LB.FISH_TIERS[big.tier].colour}">${LB.FISH_TIERS[big.tier].name} ${esc(big.name)}</span><span class="lb-num key">${LB.fmtCatch(big.kg)}</span></div></div>`
     : '<p class="hint">No fish yet.</p>'}` : '';
-  return chal + `${bigHTML}<div class="summary" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  return chal + feedHTML() + `${bigHTML}<div class="summary" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <div class="stat"><div class="k">Answers</div><div class="v">${answered}</div></div>
       <div class="stat"><div class="k">Class accuracy</div><div class="v">${answered ? Math.round(100 * correct / answered) + '%' : '–'}</div></div>
     </div>
@@ -1182,7 +1230,7 @@ function playingHTML() {
       ${LB.mark}
       <div class="host-code"><span class="qlabel">Join at ${esc(JOIN_URL)}</span><b>${esc(G.code)}</b></div>
       <span class="sp"></span>
-      ${musicHTML()}${LB.helpButton()}
+      ${musicHTML()}${LB.helpButton()}<span id="mode-bar">${MODE() && MODE().hostBar ? MODE().hostBar(G) : ''}</span>
       <div class="stat"><div class="k">Pupils</div><div class="v" id="count">${Object.keys(G.pupils).length}</div></div>
       <div class="stat"><div class="k">Time left</div><div class="v" id="host-time">${G.endAt ? fmtTime(G.endAt - Date.now()) : '∞'}</div></div>
       ${ui.confirmEnd
@@ -1192,7 +1240,7 @@ function playingHTML() {
     ${kickConfirm()}
     ${classMode() ? clsBoardHTML() + `<div id="drawer">${pupilDrawer()}</div></div>` : ''}${classMode() ? '' : `
     <div class="host-grid">
-      <section style="min-width:0"><div id="teams-live">${teamsBarHTML()}</div><h2 class="side-h">Leaderboard · ranked by ${rankLabels()[G.settings.rankBy].toLowerCase()}</h2>${boardHTML()}</section>
+      <section style="min-width:0"><div id="mode-board">${modeBoardHTML()}</div><div id="teams-live">${teamsBarHTML()}</div><h2 class="side-h">Leaderboard · ranked by ${rankLabels()[G.settings.rankBy].toLowerCase()}</h2>${boardHTML()}</section>
       <aside id="stats" style="min-width:0">${statsHTML()}</aside>
     </div><div id="drawer">${pupilDrawer()}</div></div>`}`;
 }
@@ -1356,11 +1404,12 @@ app.addEventListener('click', async e => {
     case 'cl-save': saveToClassList(); break;
     case 'cl-download': if (ui.cf) CF.download(ui.cf); break;
     case 'rv-download': reviewFileDownload(); break;
+    case 'snow-toggle': G.snowOn = !G.snowOn; Object.values(G.pupils).forEach(p => { const c = chans.get(p.pid); if (c) send(c, 'ms', { score: p.score, ms: msFor(p) }); }); persist(); liveRender(); { const hb = document.getElementById('mode-bar'); if (hb) hb.innerHTML = MODE().hostBar(G); } break;
     case 'answers': readSetup(); G.settings.answers = t.dataset.a; render(); break;
     case 'chal-ok': resolveChallenge(t.dataset.id, true, false); break;
     case 'chal-all': resolveChallenge(t.dataset.id, true, true); break;
     case 'chal-no': resolveChallenge(t.dataset.id, false); break;
-    case 'mode': readSetup(); if (t.dataset.mode === 'tower') { G.settings.mode = 'classic'; G.settings.style = 'tower'; } else { G.settings.mode = t.dataset.mode; G.settings.style = 'quiz'; } render(); break;
+    case 'mode': readSetup(); if (t.dataset.mode === 'tower') { G.settings.mode = 'classic'; G.settings.style = 'tower'; } else if (t.dataset.mode === 'mole') { G.settings.mode = 'classic'; G.settings.style = 'mole'; } else { G.settings.mode = t.dataset.mode; G.settings.style = 'quiz'; } render(); break;
     case 'cls-next': clsNext(); break;
     case 'cls-reveal': clsReveal(); break;
     case 'open': {

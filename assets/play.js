@@ -76,6 +76,8 @@ async function connect() {
   ch = await subscribe(LB.pupilChannel(S.code, S.chan), {
     state: onState, result: onResult, td: onTd, mresult: onMatchResult, letter: r => { if (arc && S.q && r.seq === S.q.seq && arc.letter) { S.q.shape = r.shape; S.q.misses = r.misses; arc.letter(r); } },
     challenge: onChallengeResult,
+    act: onAct, ms: m => { S.ms = fixMs(m.ms); if (m.score != null) S.score = m.score; refreshMode(); },
+    mnote: m => { S.ms = fixMs(m.ms || S.ms); if (m.score != null) S.score = m.score; showToast(m.text); refreshMode(); },
     kicked: m => leave(m.cancelled ? 'Your teacher closed the game.' : 'Your teacher has removed you from this game.'),
     replaced: () => leave('You joined this game on another laptop.')
   });
@@ -97,6 +99,7 @@ function leave(msg) {
 /* ---------- messages from the teacher's screen ---------- */
 function onState(st) {
   S.td = st.td || null; buildUI();
+  S.ms = fixMs(st.ms || null);
   if (S.awaitingState) { S.awaitingState = false; stopRetry(); clearTimeout(waitT); }
   if ((st.subject || null) !== THEME.current) THEME.takeover(st.subject, render);   // the subject's look takes over
   S.subject = st.subject || null;
@@ -139,7 +142,8 @@ function onResult(r) {
   if (arcade() && S.screen === 'arcade') return arcResult(r);
   if (!S.q || r.seq !== S.q.seq || S.screen !== 'checking') return;
   stopRetry();
-  S.result = r;
+  S.result = r; S.act = null; S.mSel = null;
+  if (r.ms) S.ms = fixMs(r.ms);
   if (r.right) RUNNER.boost(); else RUNNER.trip();
   Object.assign(S, { score: r.score, streak: r.streak, answered: r.answered, correct: r.correct, kg: r.kg || 0, lure: r.lure || 1 });
   S.nextQ = r.next;
@@ -281,6 +285,38 @@ function challenge() {
   S.challenged = r.logAt; S.chalNote = 'Sent to your teacher. Carry on: you’ll hear if it’s accepted.';
   send('challenge', { at: r.logAt }); render();
 }
+/* ---------- the newer modes (modes.js) ---------- */
+const fixMs = ms => (ms && ms.frozenIn != null ? { ...ms, frozenUntil: Date.now() + ms.frozenIn } : ms);
+const MD = () => (window.MODES && MODES[S.mode]) || null;
+function onAct(a) {
+  if (a.ms) S.ms = fixMs(a.ms); if (a.score != null) S.score = a.score;
+  if (a.kind === 'password' || a.kind === 'build' || a.kind === 'throw') { if (a.kind !== 'password') showToast(a.text); S.mSel = null; return render(); }
+  S.act = a; render();
+}
+function mact(t) {
+  const d = { ...t.dataset }; delete d.act;
+  if (d.i != null) d.i = +d.i; if (d.k != null) d.k = +d.k;
+  send('act', d);
+  if (['chest', 'packet', 'steal', 'guess'].includes(d.kind)) { S.actWait = true; app.querySelectorAll('[data-act=mact]').forEach(b => (b.disabled = true)); }
+}
+function showToast(text) { if (!text) return; S.toast = text; render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 4000); }
+// Cash and snowballs change while the pupil is reading a question: refresh the panel without redrawing the question
+function refreshMode() {
+  const pn = document.getElementById('m-panel'); const md = MD();
+  if (pn && md && md.ui.panel) pn.innerHTML = md.ui.panel(S);
+  const h = document.getElementById('hud-slot') || null; if (!h) { const hs = app.querySelector('.pupil-hud'); if (hs && md) hs.outerHTML = hud(); } else h.innerHTML = hud();
+  if (md && md.ui.blocked && (md.ui.blocked(S) ? !app.querySelector('.m-frozen') : app.querySelector('.m-frozen'))) render();
+  if (md && md.ui.before && md.ui.before(S) && !app.querySelector('.m-pw')) render();
+}
+// After a right answer some modes ask for a choice (a chest, a packet, a hack) before the next question
+const mPending = r => { const md = MD(); if (!md || !r || !r.right) return false; if (r.prompt && !S.act) return true; return !!(S.act && (S.act.targets || S.act.hack)); };
+function mPromptHTML(r) {
+  const md = MD(); if (!md || !r) return '';
+  if (r.prompt && !S.act && md.ui.prompt) return md.ui.prompt(r, S);
+  if (S.act && md.ui.outcome) return md.ui.outcome(S.act, S) + (mPending(r) ? '' : `<button class="btn primary go" id="go" data-act="next" data-autofocus><span class="lbl">Next question</span><span class="bar"></span></button>`);
+  return '';
+}
+const modePanel = () => { const md = MD(); return md && md.ui.panel ? `<div id="m-panel">${md.ui.panel(S)}</div>` : ''; };
 function onChallengeResult(m) {
   if (m.score != null) Object.assign(S, { score: m.score, correct: m.correct });
   S.toast = m.status === 'accepted' ? `Your teacher accepted “${m.text}”${m.gain ? `: +${m.gain}` : ''}` : `Your teacher checked “${m.text}”: it stays wrong.`;
@@ -289,7 +325,8 @@ function onChallengeResult(m) {
 function nextQuestion() {
   if (S.paused) return;
   if (Date.now() < (S.lockUntil || 0)) return;
-  if (S.screen === 'feedback') { S.q = S.nextQ; S.result = null; }
+  if (S.screen === 'feedback' && mPending(S.result)) return;
+  if (S.screen === 'feedback') { S.q = S.nextQ; S.result = null; S.act = null; }
   if (!S.q) return;
   S.screen = 'question'; render();
 }
@@ -327,7 +364,7 @@ function hud() {
   const m = showNext ? multFor(S.streak + 1) : multFor(Math.max(1, S.streak));
   return `${teamLine()}<div class="hud pupil-hud">
     <div class="stat"><div class="k">Time left</div><div class="v" id="hud-time">${S.endAt ? fmtTime(S.endAt - Date.now()) : '∞'}</div></div>
-    <div class="stat"><div class="k">Points</div><div class="v">${S.score.toLocaleString('en-GB')}</div></div>
+    <div class="stat"><div class="k">${MD() ? MD().ui.hud(S)[0] : 'Points'}</div><div class="v">${MD() ? MD().ui.hud(S)[1] : S.score.toLocaleString('en-GB')}</div></div>
     <div class="stat"><div class="k">Streak</div><div class="v">${S.streak}${LB.flames(S.streak)}</div></div>
     <div class="stat mult"><div class="k">${showNext ? 'Next correct' : 'Multiplier'}</div><div class="v">${fmtMult(m)}</div></div>
   </div>`;
@@ -417,8 +454,10 @@ function render() {
       break;
     }
     case 'question': case 'checking':
-      h = `<div class="wrap play">${hud()}<div class="stage pop">${S.q.review ? `<div class="review-banner">↺ Review ${S.q.review.n} of ${S.q.review.of}: a question you got wrong last time. No points, just practice.</div>` : `<span class="qlabel">Question ${S.answered + 1}</span>`}${LB.qHTML(S.q)}${S.q.typed ? typedHTML(false) : answersHTML(false)}
-        <span class="hint">${S.screen === 'checking' ? 'Checking…' : S.q.typed ? 'Type your answer, then press Enter' : `Click an answer, or press 1–${S.q.answers.length}`}</span></div></div>`; break;
+      if (MD() && MD().ui.before && MD().ui.before(S)) { h = `<div class="wrap play">${hud()}${MD().ui.before(S)}</div>`; break; }
+      if (MD() && MD().ui.blocked && MD().ui.blocked(S)) { h = `<div class="wrap play">${hud()}${MD().ui.blocked(S)}</div>`; setTimeout(() => { if (!(MD() && MD().ui.blocked(S))) render(); else { const e = document.getElementById('m-thaw'); if (e) e.textContent = Math.ceil((S.ms.frozenUntil - Date.now()) / 1000); } }, 500); break; }
+      h = `<div class="wrap play">${hud()}${MD() && MD().ui.banner ? MD().ui.banner(S) : ''}<div class="stage pop">${S.q.review ? `<div class="review-banner">↺ Review ${S.q.review.n} of ${S.q.review.of}: a question you got wrong last time. No points, just practice.</div>` : `<span class="qlabel">Question ${S.answered + 1}</span>`}${LB.qHTML(S.q)}${S.q.typed ? typedHTML(false) : answersHTML(false)}
+        <span class="hint">${S.screen === 'checking' ? 'Checking…' : S.q.typed ? 'Type your answer, then press Enter' : `Click an answer, or press 1–${S.q.answers.length}`}</span></div>${modePanel()}</div>`; break;
     case 'casting':
       h = `<div class="wrap play">${hud()}<div class="stage center cast-stage"><div class="rod" role="img" aria-label="Casting"></div><span class="qlabel">Casting…</span></div></div>`; break;
     case 'feedback': {
@@ -439,10 +478,10 @@ function render() {
       const verdict = r.review
         ? `<div class="verdict ${r.right ? 'good' : 'bad'} pop"><div><h3>${r.right ? 'Right!' : 'Not quite'}</h3><p>${r.reviewDone ? 'Review done. Now the game proper.' : 'Review question: practice only.'}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
         : r.right
-        ? `<div class="verdict good pop"><div><h3>Correct! +${r.gain}</h3><p>Streak ${r.streak} · ${fmtMult(multFor(r.streak))}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
+        ? `<div class="verdict good pop"><div><h3>Correct!${MD() && MD().ui.gainText ? ' ' + MD().ui.gainText(r) : r.gain ? ' +' + r.gain : ''}</h3><p>Streak ${r.streak}${MD() ? '' : ' · ' + fmtMult(multFor(r.streak))}${r.note ? ' · ' + esc(r.note) : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`
         : `<div class="verdict bad pop"><div><h3>${fishing() ? LB.missText(S.subject) : 'Not quite'}</h3><p>${S.q.typed ? 'The answer is shown above.' : 'The right answer is highlighted.'}${r.lost > 1 ? ` Streak of ${r.lost} lost.` : ''}${fishing() ? ' Lure back to level 1.' : ''}</p>${r.why ? `<span class="why">${esc(r.why)}</span>` : ''}</div>`;
       h = `<div class="wrap play">${hud()}<div class="stage"><span class="qlabel">Question ${S.answered}</span>${LB.qHTML(S.q)}${S.q.typed ? typedHTML(true) : answersHTML(true)}
-        ${verdict}${r.canChallenge ? (S.challenged === r.logAt ? `<p class="hint chal-sent">${esc(S.chalNote)}</p>` : `<button class="btn small ghost chal-btn" data-act="challenge" title="Ask your teacher to check this answer">Challenge this marking</button>`) : ''}<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button></div></div></div>`;
+        ${verdict}${r.canChallenge ? (S.challenged === r.logAt ? `<p class="hint chal-sent">${esc(S.chalNote)}</p>` : `<button class="btn small ghost chal-btn" data-act="challenge" title="Ask your teacher to check this answer">Challenge this marking</button>`) : ''}${mPending(r) ? '' : `<button class="btn primary go ${locked ? 'locking' : ''}" id="go" data-act="next" ${locked ? 'disabled' : 'data-autofocus'}><span class="lbl">${locked ? 'Wait a moment…' : 'Next question'}</span><span class="bar"></span></button>`}</div>${mPromptHTML(r)}</div>${modePanel()}</div>`;
       break;
     }
     case 'timeup': h = `<div class="wrap play">${hud()}<div class="stage center pop"><h1 style="font-size:clamp(32px,6vw,52px)">Time’s up!</h1><p class="hint">Look at the board for the results.</p></div></div>`; break;
@@ -456,7 +495,7 @@ function render() {
         <div class="summary" style="max-width:640px">
           ${f.mode === 'fishing'
             ? `<div class="stat"><div class="k">Total ${LB.catchNoun(S.subject)}</div><div class="v">${LB.fmtCatch(f.kg || 0, S.subject)}</div></div>`
-            : `<div class="stat"><div class="k">Points</div><div class="v">${(f.score || 0).toLocaleString('en-GB')}</div></div>`}
+            : `<div class="stat"><div class="k">${esc(f.unit || 'Points')}</div><div class="v">${f.valText ? esc(f.valText) : (f.score || 0).toLocaleString('en-GB')}</div></div>`}
           <div class="stat"><div class="k">Correct</div><div class="v">${f.correct || 0}/${f.answered || 0}</div></div>
           <div class="stat"><div class="k">Accuracy</div><div class="v">${acc}%</div></div>
           <div class="stat"><div class="k">Best streak</div><div class="v">${f.best || 0}</div></div>
@@ -504,6 +543,8 @@ app.addEventListener('click', e => {
   if (act === 'answer') answer(+t.dataset.i);
   if (act === 'challenge') challenge();
   if (act === 'pick-name') join(S.code, t.dataset.name);
+  if (act === 'mact') mact(t);
+  if (act === 'mbay') { const i = +t.dataset.i, sl = S.ms && S.ms.slots && S.ms.slots[i]; if (sl) send('act', { kind: 'build', i, k: sl.k }); else { S.mSel = S.mSel === i ? null : i; refreshMode(); } }
   if (act === 'cls-answer') clsPick(+t.dataset.i);
   if (act === 'cls-bet') { S.bet = +t.dataset.bet; render(); }
   if (act === 'cls-life') send('life', { kind: t.dataset.kind });
@@ -520,6 +561,8 @@ document.addEventListener('keydown', e => {
     else if (!S.cls.hide.includes(+e.key - 1)) clsPick(+e.key - 1);
     return;
   }
+  if (S.screen === 'feedback' && /^[1-3]$/.test(e.key) && S.result && S.result.prompt && !S.act) { const b = app.querySelectorAll('.m-chest[data-act=mact]')[+e.key - 1]; if (b) { e.preventDefault(); mact(b); } return; }
+  if (S.screen === 'feedback' && (e.key === 'Enter' || e.key === ' ') && mPending(S.result)) return;
   if (S.screen === 'question' && /^[1-4]$/.test(e.key)) { e.preventDefault(); answer(+e.key - 1); }
   else if ((e.key === 'Enter' || e.key === ' ') && (S.screen === 'ready' || S.screen === 'feedback') && tag !== 'BUTTON') { e.preventDefault(); nextQuestion(); }
 });

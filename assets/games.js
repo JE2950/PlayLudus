@@ -105,8 +105,8 @@
         msg.innerHTML = r.right ? `<b>${esc(r.note || 'Correct!')}</b>` : `<b>${esc(r.note || 'Not quite')}</b><span>It was ${S.q ? L.ansHTML(S.q.answers[r.correctIndex]) : ''}</span>${r.why && !r.right ? `<span class="why">${esc(r.why)}</span>` : ''}`;
         game.result && game.result(r);
       },
-      pause(on) { paused = !!on; tune(); },
-      destroy() { dead = true; song.pause(); song.removeAttribute('src'); document.removeEventListener('pointerdown', kick); document.removeEventListener('keydown', kick); cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); el.innerHTML = ''; }
+      pause(on) { paused = !!on; },
+      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); el.innerHTML = ''; }
     };
   }
 

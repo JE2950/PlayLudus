@@ -1,0 +1,53 @@
+"""The newer live modes: each one plays end to end with two pupils without errors."""
+import pytest
+from conftest import join_live, open_game, end_game, ANSWERS
+
+
+def play(pg, n, right=True):
+    for _ in range(n):
+        for _ in range(30):
+            if pg.query_selector('.m-pw [data-act=mact]'):
+                pg.click('.m-pw [data-act=mact] >> nth=0'); pg.wait_for_timeout(500)
+            if pg.query_selector('.answers .ans:not([disabled])') or pg.query_selector('#arcade'):
+                break
+            pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
+        if pg.query_selector('#arcade'):
+            pg.keyboard.press('1'); pg.wait_for_timeout(1200); continue
+        q = pg.inner_text('.qtext').strip(); a = ANSWERS.get(q)
+        for b in pg.query_selector_all('.answers .ans:not([disabled])'):
+            if a is None or (a in b.inner_text()) == right:
+                b.click(); break
+        pg.wait_for_timeout(700)
+        for _ in range(3):
+            c = pg.query_selector('.m-prompt [data-act=mact]:not([disabled])')
+            if not c: break
+            c.click(); pg.wait_for_timeout(600)
+        pg.wait_for_timeout(300)
+
+
+@pytest.mark.parametrize('mode', ['climb', 'race', 'gold', 'snow', 'factory', 'crypto', 'mole'])
+def test_mode_plays(site, mode):
+    s = site()
+    h = s.page('/host.html?set=s1', wait=2000)
+    h.click(f'[data-act=mode][data-mode={mode}]')
+    code = open_game(h)
+    p = join_live(s, code, 'Hugo')
+    q = join_live(s, code, 'Alfie')
+    h.click('[data-act=start]')
+    h.wait_for_timeout(2500)
+    play(q, 2)
+    play(p, 4)
+    if mode == 'factory':
+        p.click('.m-bay.can >> nth=0'); p.wait_for_timeout(300)
+        p.click('.m-pickm [data-act=mact] >> nth=0'); p.wait_for_timeout(800)
+        assert p.query_selector('.m-bay:not(.empty)'), 'A machine should be built'
+        h.wait_for_timeout(2500)
+    if mode == 'snow':
+        play(p, 3)
+        btn = p.query_selector('.m-panel.snow [data-act=mact]:not([disabled])')
+        if btn:
+            btn.click(); q.wait_for_timeout(1200)
+    h.wait_for_timeout(800)
+    board = h.inner_text('body')
+    assert 'Hugo' in board
+    end_game(h)
