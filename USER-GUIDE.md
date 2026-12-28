@@ -243,6 +243,8 @@ Every mode asks the same questions and only rewards right answers. Choose one un
 - **Factory:** right answers earn builds. Pupils place machines on 8 bays; each machine earns money every few seconds, upgrades double its output, and extra machines of the same kind add 25%. A wrong answer jams the factory for 5 seconds.
 - **Code Breakers:** pupils choose a password at the start. Each right answer opens one of three packets: secrets, a ×1.25 or ×1.5 multiplier, nothing, or a hack. A hack shows three passwords; guessing a rival's takes 20% of his secrets (an option). A wrong guess crosses that password off. A hacked pupil answers one question right to reboot.
 
+**Present** (or the P key) fills the projector with the mode: its board, the leaders in big type and the latest steals and hacks, on a painted background for each mode. Esc comes back to the dashboard.
+
 ## Typed answers and challenges
 
 Under **Answers** in the setup, **Pupils type every answer** turns any set into typed answers for that game. Tick **Pupils can challenge a typed answer marked wrong** and a pupil can send his answer to you. Challenges appear beside the leaderboard: **Accept** credits him, **Accept for everyone** adds the answer to the accepted list for the rest of the game, and **Reject** leaves the marking as it was.

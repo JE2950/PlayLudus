@@ -62,7 +62,7 @@ def test_game_tour_only_covers_the_mode_on_screen(site):
     p = join_live(s, code, 'Hugo')
     h.click('[data-act=start]'); h.wait_for_timeout(2000)
     play(p, 2); h.wait_for_timeout(1500)
-    assert h.query_selector('[data-act=present]') is None
+    assert h.query_selector('[data-act=present]') is not None
     h.click('[data-act=help]'); h.wait_for_timeout(300)
     n = int(h.text_content('.tour-step').split(' of ')[1])
     seen = []
@@ -71,5 +71,25 @@ def test_game_tour_only_covers_the_mode_on_screen(site):
         h.click('[data-tour=next]'); h.wait_for_timeout(120)
     text = ' '.join(seen).lower()
     assert 'gold rush on the board' in text and 'chest' in text
-    for bad in ['tower defence', 'the race', 'present mode']:
+    assert 'present mode' in text and 'full screen for the projector' in text
+    for bad in ['tower defence', 'the race', 'only the race']:
         assert bad not in text, bad
+
+
+@pytest.mark.parametrize('mode', ['gold', 'crypto', 'factory', 'race', 'climb', 'snow'])
+def test_present_shows_the_mode_full_screen(site, mode):
+    s = site()
+    h = s.page('/host.html?set=s1', wait=2000)
+    h.click(f'[data-act=mode][data-mode={mode}]')
+    code = open_game(h)
+    p = join_live(s, code, 'Hugo'); q = join_live(s, code, 'Alfie')
+    h.click('[data-act=start]'); h.wait_for_timeout(2000)
+    play(p, 3); play(q, 1); h.wait_for_timeout(1200)
+    h.click('[data-act=present]'); h.wait_for_timeout(1500)
+    box = h.query_selector('#mpresent')
+    assert box and box.is_visible()
+    txt = box.inner_text()
+    assert 'Hugo' in txt and 'Alfie' in txt
+    h.screenshot(path=f'/tmp/present-{mode}.png')
+    h.keyboard.press('Escape'); h.wait_for_timeout(400)
+    assert h.query_selector('#mpresent') is None

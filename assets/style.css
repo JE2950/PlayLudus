@@ -1282,3 +1282,51 @@ body:has(.cq-game) .look-theme,body:has(.cq-end) .look-theme{display:none}
 .cq-podium .pos{font-size:28px;font-weight:800}
 .cq-stats{display:flex;gap:12px;margin-bottom:16px}
 .cq-end .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+
+/* ---------- Present mode for the live modes (#mpresent) ---------- */
+.mpresent{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;padding:28px 36px;background-size:cover;background-position:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,"Helvetica Neue",sans-serif;letter-spacing:-.02em}
+.mp-head{display:flex;align-items:baseline;gap:18px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.mp-mode{font-size:clamp(28px,3.4vw,54px);font-weight:800;letter-spacing:-.04em}
+.mp-title{font-size:clamp(16px,1.6vw,24px);opacity:.85;flex:1}
+.mp-n{font-size:clamp(15px,1.4vw,22px);font-weight:700;opacity:.9}
+.mp-body{flex:1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:28px;margin-top:20px;min-height:0}
+.mp-body.mp-solo{grid-template-columns:minmax(0,820px);justify-content:center}
+.mp-board{border-radius:24px;padding:18px;overflow:auto;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;justify-content:flex-end}
+body.presenting .look-theme{display:none!important}
+/* Tower Climb: tall towers standing on the bottom of the panel, against the sky picture behind */
+.mp-board .m-skyline{flex:1;min-height:0;margin:0;background:transparent;gap:18px;padding:12px 12px 4px}
+.mp-board .m-floors>div,.mp-board .m-floors .m-art{width:72px}
+.mp-board .m-tname{color:#fff;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mp-board .m-tower b{color:#fff;font-size:22px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+/* Grand Prix: the lanes fill the panel, cars twice the size */
+.mp-race .mp-board{justify-content:center;background:rgba(0,0,0,.12)}
+.mp-board .m-track{flex:1;margin:0;padding:24px 90px 24px 24px;gap:0;justify-content:space-around;background-color:transparent}
+.mp-board .m-lane{grid-template-columns:150px 1fr 70px;font-size:20px;min-height:64px}
+.mp-board .m-car{width:120px;top:-10px}
+.mp-board .m-car .m-art{height:62px}
+/* Factory: each pupil's floor big enough to read from the back */
+.mp-board .m-factory-board{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:0;align-content:start}
+.mp-board .m-fac{background:rgba(255,255,255,.9);color:#1d1d1f;font-size:18px}
+.mp-board .m-bays{gap:5px}
+.mp-board .m-bays .m-bay{font-size:16px}
+.mp-factory .mp-board{justify-content:flex-start}
+.mp-side{display:flex;flex-direction:column;gap:16px;min-height:0}
+.mp-leaders{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.mp-leaders li{display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:18px;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);font-size:clamp(18px,1.9vw,30px);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.mp-leaders li b{margin-left:auto;font-variant-numeric:tabular-nums}
+.mp-leaders li.top1{background:rgba(255,204,0,.88);color:#3a2a00}
+.mp-leaders li.top2{background:rgba(229,229,234,.9);color:#1d1d1f}
+.mp-leaders li.top3{background:rgba(214,151,92,.9);color:#3a1d05}
+.mp-pos{min-width:1.6em;height:1.6em;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.25);font-size:.75em}
+.mp-dot{width:.8em;height:.8em;border-radius:50%;flex:none}
+.mp-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-feed{list-style:none;margin:0;padding:14px 18px;border-radius:18px;background:rgba(0,0,0,.35);font-size:clamp(14px,1.3vw,20px);display:flex;flex-direction:column;gap:6px}
+.mp-climb .mp-leaders li:not([class*=top]),.mp-snow .mp-leaders li:not([class*=top]){background:rgba(29,29,31,.6)}
+.mp-climb .mp-head,.mp-snow .mp-head{color:#1d1d1f;text-shadow:0 1px 8px rgba(255,255,255,.7)}
+.mp-climb .mp-board{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mp-climb .mp-board .m-tname,.mp-climb .mp-board .m-tower b{color:#1d1d1f;text-shadow:0 1px 6px rgba(255,255,255,.8)}
+.mp-climb .mp-board .m-floors>div,.mp-climb .mp-board .m-floors .m-art{width:min(84px,9vh)}
+.mp-climb .mp-board .m-more{color:#1d1d1f;font-size:15px}
+.mp-feed:empty{display:none}
+.mpresent .present-exit{opacity:.0}
+.mpresent:hover .present-exit{opacity:1}

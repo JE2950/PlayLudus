@@ -1021,6 +1021,31 @@ function updateSiege() {
   if (presenting && !box.querySelector('.present-exit')) box.insertAdjacentHTML('beforeend', '<button class="present-exit" data-act="present-off" title="Back to the dashboard (Esc)">Back to dashboard</button>');
 }
 
+
+/* Present mode for the live modes: the game board, the leaders and the latest events, full screen on a painted background */
+function updateModePresent() {
+  let box = document.getElementById('mpresent');
+  if (!presenting || G.phase !== 'playing' || !MODE()) { if (box) box.remove(); return; }
+  const m = MODE(), key = G.settings.mode, th = ({ latin: 'latin', french: 'french', history: 'castle' })[G.subject] || 'generic';
+  const bgName = key === 'factory' ? 'floor' : key === 'race' ? 'track' : 'present';
+  const bgs = [th, 'generic'].map(t => `url("assets/modes/${key}-${t}-${bgName}.webp")`).join(', ');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'mpresent'; box.className = `mpresent mp-${key}`;
+    const dim = ({ climb: .04, snow: .04, gold: .15, crypto: .1 })[key] ?? .35;   // the sky and snow pictures are already light and calm
+    box.style.backgroundImage = `linear-gradient(rgba(0,0,0,${dim}), rgba(0,0,0,${dim})), ${bgs}`;
+    document.body.appendChild(box);
+  }
+  const board = m.board ? m.board(mctx()) : '';
+  const list = G.settings.teams ? teamTotals().map(t => ({ name: t.name, v: fmtVal(t.total), colour: t.colour })) : ranked().slice(0, board ? 8 : 10).map(p => ({ name: p.name, v: fmtVal(val(p)), frozen: (p.frozenUntil || 0) > Date.now() }));
+  const feed = ['gold', 'snow', 'crypto', 'race'].includes(key) ? G.feed.slice(0, 5) : [];
+  box.innerHTML = `<div class="mp-head"><span class="mp-mode">${esc(m.label)}</span><span class="mp-title">${esc(G.title || '')}</span><span class="mp-n">${Object.keys(G.pupils).length} playing${G.paused ? ' · Paused' : ''}</span></div>
+    <div class="mp-body ${board ? '' : 'mp-solo'}">
+      ${board ? `<div class="mp-board">${board}</div>` : ''}
+      <div class="mp-side"><ol class="mp-leaders">${list.map((r, i) => `<li class="${i < 3 ? 'top' + (i + 1) : ''}">${r.colour ? `<i class="mp-dot" style="background:${r.colour}"></i>` : `<span class="mp-pos">${i + 1}</span>`}<span class="mp-name">${esc(r.name)}${r.frozen ? ' ❄️' : ''}</span><b>${esc(r.v)}</b></li>`).join('') || '<li><span class="mp-name">Waiting for the first right answers…</span></li>'}</ol>
+        ${feed.length ? `<ul class="mp-feed">${feed.map(f => `<li>${esc(f.t)}</li>`).join('')}</ul>` : ''}</div>
+    </div>
+    <button class="present-exit" data-act="present-off" title="Back to the dashboard (Esc)">Back to dashboard</button>`;
+}
 /* Classic mode: the top pupils race across the top of the projector screen */
 let race = null, presenting = false;
 /* Present mode: the race on its own, filling the screen, for the board */
@@ -1034,6 +1059,7 @@ function setPresent(on) {
   updateRace();
 }
 function updateRace() {
+  if (MODE()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateModePresent(); }
   if (towerOn()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateSiege(); }
   const show = G.phase === 'playing' && !fishing() && !MODE() && Object.keys(G.pupils).length > 0;
   let box = document.getElementById('race');
@@ -1072,7 +1098,7 @@ const HOST_TOURS = {
     MODE() ? { sel: '#mode-board > *, .m-feed, #board', title: MODE().label + ' on the board', ev: 'rewards', text: modeTourText() } : null,
     { sel: '.chal-list', only: true, title: 'Challenges', text: 'Typed answers pupils think were marked wrong unfairly. Accept for everyone adds the answer to the accepted list for the rest of the game.' },
     { sel: '#race', only: true, title: 'The race', ev: 'rewards', text: 'The top six boys, or each team, race across the board. A right answer gives a burst of speed; a wrong one trips the runner over.' },
-    { sel: '[data-act="present"]', only: true, title: 'Present mode', text: 'Shows only the race, full screen, for the projector. Press P to switch it on or off, and Esc to come back.' },
+    { sel: '[data-act="present"]', only: true, title: 'Present mode', text: (MODE() ? 'Shows the game full screen for the projector: the board, the leaders in big type and the latest events.' : 'Shows only the race, full screen, for the projector.') + ' Press P to switch it on or off, and Esc to come back.' },
     { sel: '#board', title: 'Leaderboard', ev: 'formative', text: `Click a name to see every answer that boy has given. The cross removes him from the game.${towerOn() ? ' In Tower defence each name shows the wave he has reached, his towers and his lives.' : ''}` },
     { sel: '#stats', title: 'Trickiest questions', ev: 'formative', text: 'The questions the class finds hardest, with the most common wrong answer. Useful for stopping the game and teaching that point.' },
     { sel: '[data-act="pause"], [data-act="resume-game"]', title: 'Pause and end', text: 'Pause freezes every pupil’s screen so you have their attention. End game shows the podium and the results to download.' }
@@ -1260,7 +1286,7 @@ function playingHTML() {
       <div class="stat"><div class="k">Time left</div><div class="v" id="host-time">${G.endAt ? fmtTime(G.endAt - Date.now()) : '∞'}</div></div>
       ${ui.confirmEnd
         ? `<span class="confirm">End the game for everyone? <button class="btn small danger" data-act="end">End game</button><button class="btn small ghost" data-act="no-end">Keep playing</button></span>`
-        : `${!fishing() && !classMode() && !MODE() ? '<button class="btn" data-act="present" id="present-btn" title="Show only the race, full screen (P)">Present</button>' : ''}<button class="btn ${G.paused ? 'primary' : ''}" data-act="${G.paused ? 'resume-game' : 'pause'}">${G.paused ? '▶ Resume' : '❚❚ Pause'}</button><button class="btn" data-act="ask-end">End game</button>`}
+        : `${!fishing() && !classMode() ? `<button class="btn" data-act="present" id="present-btn" title="${MODE() ? 'Show the game full screen, for the projector (P)' : 'Show only the race, full screen (P)'}">Present</button>` : ''}<button class="btn ${G.paused ? 'primary' : ''}" data-act="${G.paused ? 'resume-game' : 'pause'}">${G.paused ? '▶ Resume' : '❚❚ Pause'}</button><button class="btn" data-act="ask-end">End game</button>`}
     </div>
     ${kickConfirm()}
     ${classMode() ? clsBoardHTML() + `<div id="drawer">${pupilDrawer()}</div></div>` : ''}${classMode() ? '' : `
