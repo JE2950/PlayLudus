@@ -891,7 +891,9 @@ async function download() {
 }
 
 /* ---------- music (plays from the host laptop only) ---------- */
-const TRACKS = { lobby: 'assets/music/lobby.mp3', classic: 'assets/music/classic.mp3', fishing: 'assets/music/fishing.mp3' };
+const TRACKS = { lobby: 'assets/music/lobby.mp3', classic: 'assets/music/classic.mp3', fishing: 'assets/music/fishing.mp3', end: 'assets/music/end.mp3',
+  'mode-gold': 'assets/music/mode-gold.mp3', 'mode-crypto': 'assets/music/mode-crypto.mp3', 'mode-factory': 'assets/music/mode-factory.mp3', 'mode-race': 'assets/music/mode-factory.mp3',
+  'mode-climb': 'assets/music/mode-climb.mp3', 'mode-snow': 'assets/music/mode-snow.mp3', 'mode-mole': 'assets/music/mode-mole.mp3' };
 const pref = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -910,14 +912,14 @@ const music = {
     if (key === this.key) return;
     this.key = key;
     // A subject's single track carries on from the lobby into the game without restarting
-    const own = key && !this.missing[G.subject] ? THEME.music(G.subject, key) : null;
+    const own = key && !TRACKS[key].includes('/mode-') && key !== 'end' && !this.missing[G.subject] ? THEME.music(G.subject, key) : null;
     if (own && this.el && this.src === own) return;
     const start = () => {
       if (this.el) { this.el.pause(); this.el = null; }
       if (!key) return;
       // The subject's own track if there is one, otherwise the default track
-      const own = this.missing[G.subject] ? null : THEME.music(G.subject, key);
-      const a = new Audio(own || TRACKS[key]); a.loop = true; a.volume = 0; this.el = a; this.src = own || TRACKS[key];
+      const own = this.missing[G.subject] || /^mode-|^end$/.test(key) ? null : THEME.music(G.subject, key);
+      const a = new Audio(own || TRACKS[key]); a.loop = key !== 'end'; a.volume = 0; this.el = a; this.src = own || TRACKS[key];
       const go = () => a.play().then(() => this.fadeTo(this.target(), 1200)).catch(() => {});
       if (own) a.addEventListener('error', () => { this.missing[G.subject] = true; if (this.el === a) { a.src = this.src = TRACKS[key]; go(); } }, { once: true });
       go();
@@ -929,7 +931,12 @@ const music = {
 };
 function musicKey() {
   if (G.phase === 'lobby') return 'lobby';
-  if (G.phase === 'playing') return fishing() ? 'fishing' : 'classic';
+  if (G.phase === 'playing') {
+    const m = moleOn() ? 'mole' : MODE() ? G.settings.mode : null;
+    if (m && TRACKS['mode-' + m]) return 'mode-' + m;
+    return fishing() ? 'fishing' : 'classic';
+  }
+  if (G.phase === 'ended') return 'end';
   return null;
 }
 function musicHTML() {
