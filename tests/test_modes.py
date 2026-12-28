@@ -76,7 +76,7 @@ def test_game_tour_only_covers_the_mode_on_screen(site):
         assert bad not in text, bad
 
 
-@pytest.mark.parametrize('mode', ['gold', 'crypto', 'factory', 'race', 'climb', 'snow'])
+@pytest.mark.parametrize('mode', ['gold', 'crypto', 'factory', 'race', 'climb', 'snow', 'mole'])
 def test_present_shows_the_mode_full_screen(site, mode):
     s = site()
     h = s.page('/host.html?set=s1', wait=2000)

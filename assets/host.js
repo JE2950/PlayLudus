@@ -1025,17 +1025,18 @@ function updateSiege() {
 /* Present mode for the live modes: the game board, the leaders and the latest events, full screen on a painted background */
 function updateModePresent() {
   let box = document.getElementById('mpresent');
-  if (!presenting || G.phase !== 'playing' || !MODE()) { if (box) box.remove(); return; }
-  const m = MODE(), key = G.settings.mode, th = ({ latin: 'latin', french: 'french', history: 'castle' })[G.subject] || 'generic';
+  const mole = !MODE() && moleOn();
+  if (!presenting || G.phase !== 'playing' || !(MODE() || mole)) { if (box) box.remove(); return; }
+  const m = mole ? { label: 'Whack-a-Mole' } : MODE(), key = mole ? 'mole' : G.settings.mode, th = ({ latin: 'latin', french: 'french', history: 'castle' })[G.subject] || 'generic';
   const bgName = key === 'factory' ? 'floor' : key === 'race' ? 'track' : 'present';
   const bgs = [th, 'generic'].map(t => `url("assets/modes/${key}-${t}-${bgName}.webp")`).join(', ');
   if (!box) {
     box = document.createElement('div'); box.id = 'mpresent'; box.className = `mpresent mp-${key}`;
-    const dim = ({ climb: .04, snow: .04, gold: .15, crypto: .1 })[key] ?? .35;   // the sky and snow pictures are already light and calm
+    const dim = ({ climb: .04, snow: .04, mole: .04, gold: .15, crypto: .1 })[key] ?? .35;   // the sky and snow pictures are already light and calm
     box.style.backgroundImage = `linear-gradient(rgba(0,0,0,${dim}), rgba(0,0,0,${dim})), ${bgs}`;
     document.body.appendChild(box);
   }
-  const board = m.board ? m.board(mctx()) : '';
+  const board = !mole && m.board ? m.board(mctx()) : '';
   const list = G.settings.teams ? teamTotals().map(t => ({ name: t.name, v: fmtVal(t.total), colour: t.colour })) : ranked().slice(0, board ? 8 : 10).map(p => ({ name: p.name, v: fmtVal(val(p)), frozen: (p.frozenUntil || 0) > Date.now() }));
   const feed = ['gold', 'snow', 'crypto', 'race'].includes(key) ? G.feed.slice(0, 5) : [];
   box.innerHTML = `<div class="mp-head"><span class="mp-mode">${esc(m.label)}</span><span class="mp-title">${esc(G.title || '')}</span><span class="mp-n">${Object.keys(G.pupils).length} playing${G.paused ? ' · Paused' : ''}</span></div>
@@ -1059,6 +1060,8 @@ function setPresent(on) {
   updateRace();
 }
 function updateRace() {
+  if (moleOn() && presenting && G.phase === 'playing') { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateModePresent(); }
+  { const mp = document.getElementById('mpresent'); if (mp && !MODE()) mp.remove(); }
   if (MODE()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateModePresent(); }
   if (towerOn()) { if (race) { race.stop(); race = null; } const rb = document.getElementById('race'); if (rb) rb.hidden = true; return updateSiege(); }
   const show = G.phase === 'playing' && !fishing() && !MODE() && Object.keys(G.pupils).length > 0;
