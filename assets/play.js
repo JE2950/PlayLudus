@@ -100,6 +100,7 @@ function leave(msg) {
 function onState(st) {
   S.td = st.td || null; buildUI();
   S.ms = fixMs(st.ms || null);
+  S.rejoin = false;
   if (S.awaitingState) { S.awaitingState = false; stopRetry(); clearTimeout(waitT); }
   if ((st.subject || null) !== THEME.current) THEME.takeover(st.subject, render);   // the subject's look takes over
   S.subject = st.subject || null;
@@ -441,7 +442,9 @@ function render() {
       ${S.pick.length ? `<div class="pick-names">${S.pick.map(n => `<button data-act="pick-name" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<p>Every name on the list has joined. Ask your teacher.</p>'}
       <button class="btn ghost small" data-act="leave">Back</button></div></div>`; break;
     case 'class': h = classHTML(); break;
-    case 'connecting': h = `<div class="gate"><div class="gate-card center">${LB.mark}<h1 style="font-size:24px">Joining…</h1><p>Finding game ${esc(S.code)}</p></div></div>`; break;
+    case 'connecting': h = S.rejoin
+      ? `<div class="gate"><div class="gate-card center">${LB.mark}<h1 style="font-size:24px">Rejoining your game…</h1><p>Game ${esc(S.code)} as ${esc(S.name || '')}</p><button class="btn" data-act="leave">Join a different game</button></div></div>`
+      : `<div class="gate"><div class="gate-card center">${LB.mark}<h1 style="font-size:24px">Joining…</h1><p>Finding game ${esc(S.code)}</p></div></div>`; break;
     case 'lost': h = `<div class="gate"><div class="gate-card">${LB.mark}<h1 style="font-size:24px">Can’t reach your game</h1><p>Check the internet connection, then try again. If the game has finished, join a new one.</p>
       <button class="btn primary" data-act="reconnect">Try again</button><button class="btn" data-act="leave">Join a different game</button></div></div>`; break;
     case 'lobby': h = `<div class="gate"><div class="gate-card center">${LB.mark}<span class="qlabel">${esc(S.title || '')}</span><h1 style="font-size:30px">You’re in, ${esc(S.name)}!</h1>${S.team ? `<p class="team-badge" style="--team:${esc(S.team.colour)}">Team <b>${esc(S.team.name)}</b></p>` : ''}
@@ -574,10 +577,13 @@ document.addEventListener('keydown', e => {
 // A QR code or link for an assignment opens it straight away (?a=CODE)
 const assignCode = (new URLSearchParams(location.search).get('a') || '').toUpperCase();
 if (location.search) history.replaceState(null, '', location.pathname);
-const saved = assignCode ? null : store.get(SESSION);
+let saved = assignCode ? null : store.get(SESSION);
+// A new code from a QR code or link wins over the last game this device was in
+if (saved && S.code && S.code !== saved.code) { store.del(SESSION); saved = null; }
 if (assignCode && window.ASSIGN && ASSIGN.isCode(assignCode)) { S.screen = 'assign'; ASSIGN.start(assignCode, ''); } else
-if (saved && saved.chan && Date.now() - saved.at < 3 * 3600e3) {
-  Object.assign(S, { code: saved.code, chan: saved.chan, name: saved.name, screen: 'connecting' });
+// Rejoin only a game from the last hour (a refresh or a dropped laptop), and say so with a way out
+if (saved && saved.chan && Date.now() - saved.at < 3600e3) {
+  Object.assign(S, { code: saved.code, chan: saved.chan, name: saved.name, screen: 'connecting', rejoin: true });
   connect();
 } else render();
 })();
