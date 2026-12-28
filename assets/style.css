@@ -1072,7 +1072,9 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .typed-done.no>div:first-child{border-color:var(--bad);background:var(--bad-soft)}
 .chal-btn{margin-top:8px}
 .chal-sent{margin:8px 0 0}
-.pupil-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:300}
+.pupil-toast{position:fixed;left:50%;top:12px;bottom:auto;transform:translateX(-50%);z-index:300;width:max-content;max-width:min(340px,calc(100% - 32px));padding:9px 16px;font-size:15px;line-height:1.3;text-align:center;border-radius:980px;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18);animation:toast-in .25s ease-out}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.pupil-toast{animation:none}}
 .chal-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--bad);color:#fff;font-size:12px;margin-left:6px;padding:0 6px}
 .chal-list{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
 .chal{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}

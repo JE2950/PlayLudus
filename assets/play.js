@@ -299,7 +299,7 @@ function mact(t) {
   send('act', d);
   if (['chest', 'packet', 'steal', 'guess'].includes(d.kind)) { S.actWait = true; app.querySelectorAll('[data-act=mact]').forEach(b => (b.disabled = true)); }
 }
-function showToast(text) { if (!text) return; S.toast = text; render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 4000); }
+function showToast(text) { if (!text) return; S.toast = text; render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 2500); }
 // Cash and snowballs change while the pupil is reading a question: refresh the panel without redrawing the question
 function refreshMode() {
   const pn = document.getElementById('m-panel'); const md = MD();
@@ -321,7 +321,7 @@ const modePanel = () => { const md = MD(); return md && md.ui.panel ? `<div id="
 function onChallengeResult(m) {
   if (m.score != null) Object.assign(S, { score: m.score, correct: m.correct });
   S.toast = m.status === 'accepted' ? `Your teacher accepted “${m.text}”${m.gain ? `: +${m.gain}` : ''}` : `Your teacher checked “${m.text}”: it stays wrong.`;
-  render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 4500);
+  render(); clearTimeout(S.toastT); S.toastT = setTimeout(() => { S.toast = ''; render(); }, 3500);
 }
 function nextQuestion() {
   if (S.paused) return;
