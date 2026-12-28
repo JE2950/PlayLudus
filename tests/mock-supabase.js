@@ -10,7 +10,7 @@
       {id:'s3',owner:'u1',owner_email:'teacher@example.com',folder_id:null,title:'Capital cities',subject:null,tags:[],updated_at:'2026-12-18T10:00:00Z',questions:[Q('Capital of France?',['Paris','Lyon','Nice','Lille']),Q('Capital of Kenya?',['Nairobi','Mombasa','Kisumu','Nakuru']),Q('Capital of Peru?',['Lima','Cusco','Quito','La Paz']),Q('Capital of Japan?',['Tokyo','Osaka','Kyoto','Nagoya'])]},
       {id:'s4',owner:'u1',owner_email:'teacher@example.com',folder_id:null,title:'Norman Conquest',subject:'history',tags:['Year 6'],updated_at:'2026-12-17T10:00:00Z',questions:[Q('Year of Hastings?',['1066','1086','1166','1016'])]}
     ],
-    admins:[{user_id:'u1'}],assignments:[],attempts:[],classes:[],class_items:[]
+    admins:[{user_id:'u1'}],teachers:[{user_id:'u1',email:'teacher@example.com',approved:true,agreed_at:'2026-01-01T00:00:00Z'}],allowed_domains:[{domain:'example.com'}],assignments:[],attempts:[],classes:[],class_items:[],favourites:[]
   };
   // Tabs in one test share the database through localStorage, so a host's saves reach the teacher page
   let saved=null; try{saved=JSON.parse(localStorage.getItem('mockdb')||'null')}catch(e){}

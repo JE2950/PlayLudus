@@ -1084,3 +1084,13 @@ body.presenting .siege-class .td-side{margin-bottom:56px}
 .typed-row .tag{background:var(--good)}
 .pv-typed{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;color:var(--muted)}
 .pv-typed b{color:var(--accent)}
+.card h2{display:flex;align-items:flex-start;gap:8px}
+.card h2 .title-link{flex:1}
+.star{border:0;background:transparent;font-size:22px;line-height:1;color:color-mix(in srgb,var(--muted) 45%,transparent);cursor:pointer;padding:2px 4px;border-radius:8px;transition:color .2s,transform .2s}
+.star:hover{color:var(--gold, #ff9f0a);transform:scale(1.1)}
+.star.on{color:var(--gold, #ff9f0a)}
+.fav-fold .star-ic{color:var(--gold, #ff9f0a);margin-right:6px}
+.link-btn{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
+.guide-list{margin:6px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45}
+.chip.warn{background:var(--bad-soft);color:var(--bad)}
+.waiting{margin-bottom:18px}

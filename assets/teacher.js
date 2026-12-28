@@ -34,6 +34,7 @@ let assignments = [];       // this teacher's assignments and revision folders
 let hasAssign = true;       // false until supabase/assignments.sql has been run
 let classes = [];           // this teacher's classes
 let hasClasses = false;     // true once supabase/classes.sql has been run
+let favs = new Set(), favsOnline = false;   // starred sets: in Supabase once favourites.sql has run, else on this computer
 let view = { name: 'library', folder: 'mine' };
 let ui = {};
 let game = null;
@@ -110,9 +111,58 @@ function renderSignIn(msg) {
     <p class="err" id="signin-err">${esc(msg || '')}</p>
     <button class="btn primary" id="signin-btn">Sign in</button>
     <button type="button" class="btn ghost small" data-act="forgot" style="align-self:center">Forgotten your password?</button>
-    <p class="foot">Need an account? Ask the ${esc(window.APP.name)} admin to add you.<br><a href="${window.APP.playUrl}">Pupils: join a game here</a></p>
+    <p class="foot">New to ${esc(window.APP.name)}? <button type="button" class="link-btn" data-act="signup">Create an account</button><br><a href="${window.APP.playUrl}">Pupils: join a game here</a></p>
   </form></div>`;
   document.getElementById('email').focus();
+}
+// Creating an account: approved straight away for a school email, otherwise an admin approves it
+function renderSignUp(msg, sent) {
+  app.innerHTML = `<div class="gate"><form class="gate-card" id="signup">
+    ${LBmark()}
+    <h1 style="font-size:24px">Create a teacher account</h1>
+    ${sent ? `<p>Nearly there. Check your inbox (and junk folder) for a link to confirm your email, then sign in. If you didn’t use a school email, an admin will approve your account first.</p>
+      <button type="button" class="btn" data-act="to-signin">Back to sign-in</button>`
+    : `<div class="field"><label for="su-email">School email</label><input class="in" id="su-email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="su-pw">Choose a password</label><input class="in" id="su-pw" type="password" autocomplete="new-password" minlength="8" required></div>
+      <p class="hint" style="margin:0">At least 8 characters. Accounts from a school email work straight away; others wait for an admin to approve them.</p>
+      <p class="err" id="su-err">${esc(msg || '')}</p>
+      <button class="btn primary" id="su-btn">Create account</button>
+      <button type="button" class="btn ghost small" data-act="to-signin" style="align-self:center">I already have an account</button>`}
+  </form></div>`;
+  const f = document.getElementById('su-email'); if (f) f.focus();
+}
+async function onSignUp(e) {
+  e.preventDefault();
+  const btn = document.getElementById('su-btn'); btn.disabled = true; btn.textContent = 'Creating…';
+  const { data, error } = await sb.auth.signUp({ email: document.getElementById('su-email').value.trim(), password: document.getElementById('su-pw').value, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) return renderSignUp(/signups? not allowed|disabled/i.test(error.message) ? 'New accounts are switched off. Ask the admin to add you.' : error.message);
+  if (!data.session) renderSignUp('', true);   // email confirmation is on: the sign-in happens after the link
+}
+/* After sign-in: an account waiting for approval sees a holding page; an approved one agrees to the privacy rules once */
+const GUIDANCE = [
+  'Ask pupils to join with their first name and surname initial, never their full surname.',
+  'Never put pupils’ names or anything personal in a question set: every teacher can see every set.',
+  'Save downloaded results and class files only to school storage (such as OneDrive), and delete them when you no longer need them.',
+  'On a shared or classroom laptop, the last live game stays saved in that browser for up to 3 hours.'
+];
+async function teacherGate() {
+  const r = await sb.from('teachers').select('approved,agreed_at').eq('user_id', me.id).maybeSingle();
+  if (r.error) return true;                     // teachers.sql not run yet: no gate
+  const row = r.data;
+  if (!row || !row.approved) {
+    app.innerHTML = `<div class="gate"><div class="gate-card">${LBmark()}<h1 style="font-size:24px">Waiting for approval</h1>
+      <p>Your account (${esc(me.email)}) is ready, but an admin needs to approve it before you can see the sets. You’ll be able to sign in once they have.</p>
+      <button class="btn" data-act="recheck">Check again</button><button class="btn ghost small" data-act="sign-out" style="align-self:center">Sign out</button></div></div>`;
+    return false;
+  }
+  if (!row.agreed_at) {
+    app.innerHTML = `<div class="gate"><div class="gate-card" style="max-width:560px">${LBmark()}<h1 style="font-size:24px">Before you start</h1>
+      <p style="margin:0">${esc(window.APP.name)} stores nothing about pupils beyond a first name and initial. Please follow these four rules:</p>
+      <ul class="guide-list">${GUIDANCE.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+      <button class="btn primary" data-act="agree">I agree</button><button class="btn ghost small" data-act="sign-out" style="align-self:center">Sign out</button></div></div>`;
+    return false;
+  }
+  return true;
 }
 function renderForgot(msg, sent) {
   app.innerHTML = `<div class="gate"><form class="gate-card" id="forgot">
@@ -154,6 +204,7 @@ async function onSignIn(e) {
 
 async function loadLibrary() {
   app.innerHTML = '<div class="loading">Loading your sets…</div>';
+  if (!(await teacherGate())) return;
   const [f, s] = await Promise.all([
     sb.from('folders').select('id,name,created_at').order('name'),
     sb.from('sets').select('*').order('updated_at', { ascending: false })
@@ -168,6 +219,10 @@ async function loadLibrary() {
   hasTags = s.data.length ? 'tags' in s.data[0] : hasTags;
   const asg = await sb.from('assignments').select('*').order('created_at', { ascending: false });
   hasAssign = !asg.error; assignments = asg.error ? [] : asg.data;
+  const fv = await sb.from('favourites').select('set_id');
+  favsOnline = !fv.error;
+  if (favsOnline) favs = new Set((fv.data || []).map(r => r.set_id));
+  else { try { favs = new Set(JSON.parse(localStorage.getItem(cfg.storagePrefix + '.favs.' + me.id) || '[]')); } catch (e) { favs = new Set(); } }
   const cl = await sb.from('classes').select('*').order('name');
   hasClasses = !cl.error; classes = cl.error ? [] : cl.data;
   sets = s.data.map(x => ({ ...x, questions: Array.isArray(x.questions) ? x.questions : [], tags: Array.isArray(x.tags) ? x.tags : [] }));
@@ -264,6 +319,7 @@ function matches(s, q) {
   return (s.title || '').toLowerCase().includes(q) || THEME.label(THEME.subjectFor(s)).toLowerCase() === q || (s.tags || []).some(t => t.toLowerCase().includes(q)) || (!mine(s) && ownerLabel(s).toLowerCase().includes(q));
 }
 function setsIn(f) {
+  if (f === 'favs') return sets.filter(s => favs.has(s.id));
   if (f === 'mine') return sets.filter(mine);
   if (f === 'unfiled') return sets.filter(s => mine(s) && !s.folder_id);
   if (f === 'school') return sets.filter(s => !mine(s));
@@ -273,11 +329,11 @@ const setsFor = f => setsIn(f).filter(s => matches(s, ui.search));
 function renderLibrary() {
   const f = view.folder;
   const list = setsFor(f).slice().sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
-  const isFolder = !['mine', 'unfiled', 'school'].includes(f);
+  const isFolder = !['favs', 'mine', 'unfiled', 'school'].includes(f);
   const folderBtn = (id, name, plain) => `<button class="fold ${f === id ? 'on' : ''}" data-act="folder" data-id="${id}"><span class="lbl">${plain ? '' : '<span class="ic"></span>'}${esc(name)}</span><span class="n">${setsIn(id).length}</span></button>`;
-  const curName = f === 'mine' ? 'My sets' : f === 'unfiled' ? 'Unfiled' : f === 'school' ? 'Other teachers’ sets' : folderName(f);
+  const curName = f === 'favs' ? 'Favourites' : f === 'mine' ? 'My sets' : f === 'unfiled' ? 'Unfiled' : f === 'school' ? 'Other teachers’ sets' : folderName(f);
 
-  let rail = `<nav class="rail" aria-label="Folders"><h3>Library</h3>${folderBtn('mine', 'My sets', true)}${folderBtn('unfiled', 'Unfiled', true)}${folderBtn('school', 'Other teachers’ sets', true)}<h3>My folders</h3>`;
+  let rail = `<nav class="rail" aria-label="Folders"><h3>Library</h3><button class="fold fav-fold ${f === 'favs' ? 'on' : ''}" data-act="folder" data-id="favs"><span class="lbl"><span class="star-ic" aria-hidden="true">★</span>Favourites</span><span class="n">${favs.size}</span></button>${folderBtn('mine', 'My sets', true)}${folderBtn('unfiled', 'Unfiled', true)}${folderBtn('school', 'Other teachers’ sets', true)}<h3>My folders</h3>`;
   rail += folders.map(x => folderBtn(x.id, x.name)).join('');
   rail += ui.newFolder
     ? `<form class="inline-form" data-form="new-folder"><label class="sr" for="new-folder-name">Folder name</label><input id="new-folder-name" placeholder="e.g. Year 8 set 4" data-autofocus maxlength="60"><button class="btn small primary">Add</button></form>`
@@ -324,7 +380,7 @@ function cardHTML(s) {
     + `</div>`;
   return `<article class="card">
     <div class="stripes" aria-hidden="true">${stripes || '<span style="background:var(--line)"></span>'}</div>
-    <h2><button class="title-link" data-act="view" data-id="${s.id}">${esc(s.title || 'Untitled set')}</button></h2>
+    <h2><button class="title-link" data-act="view" data-id="${s.id}">${esc(s.title || 'Untitled set')}</button><button class="star ${favs.has(s.id) ? 'on' : ''}" data-act="fav" data-id="${s.id}" aria-pressed="${favs.has(s.id)}" aria-label="${favs.has(s.id) ? 'Remove from favourites' : 'Add to favourites'}" title="${favs.has(s.id) ? 'Remove from favourites' : 'Add to favourites'}">★</button></h2>
     ${tagsHTML(s)}
     <div class="meta"><span>${n} ${n === 1 ? 'question' : 'questions'}</span>${own ? `<span>${esc(folderName(s.folder_id))}</span>` : `<span>by ${esc(ownerLabel(s))}</span>`}${own && ok < n ? `<span style="color:var(--bad)">${n - ok} unfinished</span>` : ''}</div>
     ${acts}
@@ -372,7 +428,8 @@ async function adminCall(body) {
 const tempPassword = () => { const w = ['Maple','Harbour','Comet','Pebble','Lantern','Orbit','Meadow','Falcon','Tulip','Quartz','Ember','Glacier']; const a = new Uint32Array(3); crypto.getRandomValues(a); return w[a[0] % w.length] + '-' + w[a[1] % w.length].toLowerCase() + '-' + (10 + a[2] % 90); };
 async function loadTeachers() {
   ui.teachers = null; ui.adminErr = ''; render();
-  const r = await adminCall({ action: 'list' });
+  const [r, w, d] = await Promise.all([adminCall({ action: 'list' }), sb.from('teachers').select('user_id,email,created_at').eq('approved', false).order('created_at'), sb.from('allowed_domains').select('domain')]);
+  ui.waiting = w.error ? null : w.data || []; ui.domains = d.error ? [] : (d.data || []).map(x => x.domain);
   if (r.error) ui.adminErr = r.error; else ui.teachers = r.teachers;
   if (view.name === 'admin') render();
 }
@@ -381,6 +438,11 @@ function renderAdmin() {
   const fmtD = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never';
   return `<div class="toolbar"><button class="btn ghost small" data-act="back">← All sets</button></div>
   <div class="main-head"><div><h1>Teachers</h1><p>Add colleagues, and set a new password if someone is locked out.</p></div></div>
+  ${ui.waiting ? `<section class="panel-form wide waiting"><h2>Waiting for approval${ui.waiting.length ? ` <span class="chal-n">${ui.waiting.length}</span>` : ''}</h2>
+    ${ui.waiting.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Email</th><th>Signed up</th><th></th></tr></thead><tbody>${ui.waiting.map(u => `<tr><td>${esc(u.email)} ${(ui.domains || []).includes(String(u.email).split('@')[1] || '') ? '' : '<span class="chip warn" title="Not on the school email list: check you know who this is before approving">Not a school email</span>'}</td><td>${fmtD(u.created_at)}</td>
+      <td style="text-align:right">${ui.removing === u.user_id ? `<span class="confirm">Decline and delete ${esc(u.email)}? <button class="btn small danger" data-act="admin-remove" data-id="${u.user_id}">Decline</button><button class="btn small ghost" data-act="admin-cancel">Cancel</button></span>`
+        : `<button class="btn small primary" data-act="approve" data-id="${u.user_id}" data-email="${esc(u.email)}">Approve</button> <button class="btn small ghost danger" data-act="admin-ask-remove" data-id="${u.user_id}">Decline</button>`}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="hint" style="margin:0">Nobody is waiting. New accounts from emails outside ${(ui.domains || []).map(d => '@' + d).join(', ') || 'the school list'} appear here.</p>`}</section>` : ''}
   <form class="panel-form wide" id="add-teacher">
     <h2>Add a teacher</h2>
     <div class="ed-row">
@@ -990,7 +1052,8 @@ function renderImport() {
       <p class="hint" style="margin:0">Copy rows from Excel and paste them here. One question per row: the question, then 2–4 answers, then the number of the correct answer.</p>
       <div class="fmt"><table><tr><th>Question</th><th>Answer 1</th><th>Answer 2</th><th>Answer 3</th><th>Answer 4</th><th>Correct #</th></tr>
         ${EXAMPLE_ROWS.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>
-      <div class="ed-row"><button class="btn small ghost" data-act="copy-example">Copy these example rows</button><span class="hint" id="copy-msg"></span></div>
+      <div class="ed-row"><button class="btn small ghost" data-act="copy-example">Copy these example rows</button><button class="btn small ghost" data-act="template">⇩ Download an Excel template</button><span class="hint" id="copy-msg"></span></div>
+      <p class="hint" style="margin:0">For a typed-answer question, put the answer (and any other answers to accept) after the question, and <b>typed</b> in the last cell.</p>
       <label class="sr" for="import-paste">Pasted rows</label>
       <textarea id="import-paste" placeholder="Paste your rows here">${esc(ui.importText || '')}</textarea>
       <div class="ed-row"><button class="btn primary" data-act="imp-check">Check rows</button></div>`
@@ -1030,6 +1093,12 @@ function rowsToQuestions(rows) {
     let last = r.length - 1; while (last >= 0 && !r[last]) last--;
     if (last < 0) return;
     const text = r[0], corr = r[last];
+    if (/^typ(e|ed|ing)?$/i.test(corr)) {
+      const acc = r.slice(1, last).filter(Boolean);
+      if (!text) { warnings.push(`Row ${rowNo}: skipped, no question text.`); return; }
+      if (!acc.length) { warnings.push(`Row ${rowNo}: skipped, a typed question needs its answer.`); return; }
+      questions.push(qIn(text, { ...mkQ(text, acc, 0), typed: true })); return;
+    }
     if (!/^[1-4]$/.test(corr)) { if (k === 0) return; warnings.push(`Row ${rowNo}: skipped, the last cell should be the correct answer number (1–4).`); return; }
     const pairs = r.slice(1, last).map((a, pos) => [pos + 1, a]).filter(p => p[1]);
     if (!text) { warnings.push(`Row ${rowNo}: skipped, no question text.`); return; }
@@ -1337,6 +1406,10 @@ app.addEventListener('click', async e => {
     case 'host-link': e.preventDefault(); await flushAll(); location.href = t.href; break;
     case 'sign-out': await flushAll(); await sb.auth.signOut(); break;
     case 'forgot': renderForgot(); break;
+    case 'signup': renderSignUp(); break;
+    case 'recheck': loadLibrary(); break;
+    case 'agree': { const a = await sb.rpc('agree_terms'); if (a.error) toast('Couldn’t save that. Check your connection and try again.', true); else loadLibrary(); break; }
+    case 'approve': { const a = await sb.from('teachers').update({ approved: true }).eq('user_id', id); if (a.error) toast('Couldn’t approve. Check your connection.', true); else { toast(`Approved ${t.dataset.email}`); loadTeachers(); } break; }
     case 'to-signin': renderSignIn(); break;
     case 'account': await flushAll(); view = { name: 'account' }; ui = {}; render(); break;
     case 'admin': await flushAll(); view = { name: 'admin' }; ui = {}; loadTeachers(); break;
@@ -1365,7 +1438,7 @@ app.addEventListener('click', async e => {
     case 'cancel': ui = { search: ui.search }; render(); break;
     case 'new-set': {
       t.disabled = true;
-      const fid = !['mine', 'unfiled', 'school'].includes(view.folder) ? view.folder : null;
+      const fid = !['favs', 'mine', 'unfiled', 'school'].includes(view.folder) ? view.folder : null;
       let subject = null; try { subject = localStorage.getItem(cfg.storagePrefix + '.lastSubject') || null; } catch (err) {}
       const s = await insertSet({ title: '', folder_id: fid, questions: [mkQ()], subject: THEME.def(subject) || subject === 'none' ? subject : null });
       t.disabled = false;
@@ -1495,6 +1568,8 @@ app.addEventListener('click', async e => {
     }
     case 'toggle-import': if (!ui.importOpen) window.APP.loadXLSX().catch(() => {}); ui.importOpen = !ui.importOpen; ui.importResult = null; render(); break;
     case 'imp-tab': ui.importTab = t.dataset.tab; ui.importResult = null; render(); break;
+    case 'template': downloadTemplate(); break;
+    case 'fav': toggleFav(id); break;
     case 'copy-example': {
       const txt = EXAMPLE_ROWS.map(r => r.join('\t')).join('\n'), msg = document.getElementById('copy-msg');
       const fallback = () => { const ta = document.getElementById('import-paste'); ta.value = txt; ta.select(); ui.importText = txt; if (msg) msg.textContent = 'Copying is blocked here, so the rows are in the box below instead.'; };
@@ -1531,6 +1606,7 @@ app.addEventListener('click', async e => {
 app.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'signin') return onSignIn(e);
+  if (e.target.id === 'signup') return onSignUp(e);
   if (e.target.id === 'forgot') return onForgot(e);
   if (e.target.id === 'pw-form') return onPassword(e);
   if (e.target.id === 'add-teacher') return onAddTeacher(e);
@@ -1816,5 +1892,32 @@ async function reviewHomework(c) {
     view = { name: 'assignment', id: asg.id }; ui = {}; render(); loadResults();
     toast(`Review homework made: ${qs.length} question${qs.length === 1 ? '' : 's'}, code ${asg.code}, due in a week. Its plays count towards ${c.name}’s schedule.`);
   } catch (e) { fail('Couldn’t make the review homework', e); }
+}
+// Star a set to find it under Favourites
+async function toggleFav(id) {
+  const on = !favs.has(id);
+  if (on) favs.add(id); else favs.delete(id);
+  render();
+  if (favsOnline) {
+    const r = on ? await sb.from('favourites').insert({ set_id: id }) : await sb.from('favourites').delete().eq('set_id', id);
+    if (r.error) { if (on) favs.delete(id); else favs.add(id); render(); return toast('Couldn’t save that favourite. Check your connection.', true); }
+  } else { try { localStorage.setItem(cfg.storagePrefix + '.favs.' + me.id, JSON.stringify([...favs])); } catch (e) {} }
+}
+// A spreadsheet to fill in and import: the layout, worked examples and a sheet of instructions
+async function downloadTemplate() {
+  try { await window.APP.loadXLSX(); } catch (e) { return toast('Couldn’t load the spreadsheet tool. Check your connection and try again.', true); }
+  const rows = [['Question', 'Answer 1', 'Answer 2', 'Answer 3', 'Answer 4', 'Correct #'], ...EXAMPLE_ROWS, ['Translate: rēx', 'king', 'ruler', '', '', 'typed']];
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 50 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 10 }];
+  const help = XLSX.utils.aoa_to_sheet([
+    ['How to fill in the Questions sheet'], [''],
+    ['One question per row. Keep the heading row, or delete it: either works.'],
+    ['Multiple choice: the question, then 2 to 4 answers, then the number of the correct answer (1 to 4).'],
+    ['Typed answer: the question, then the answer and any other answers to accept, then the word typed in the last cell.'],
+    ['Maths: wrap it in dollar signs, for example $\\frac{3}{4}$ or $x^2$.'],
+    ['Pictures: paste a picture’s https address ending .png, .jpg, .gif or .webp where an answer goes.'],
+    [`Then in ${window.APP.name}: open the set, click Import, choose Upload a file, and pick this spreadsheet.`]]);
+  help['!cols'] = [{ wch: 110 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Questions'); XLSX.utils.book_append_sheet(wb, help, 'How to fill it in');
+  XLSX.writeFile(wb, `${window.APP.name} import template.xlsx`);
 }
 })();
